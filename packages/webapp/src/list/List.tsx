@@ -34,7 +34,6 @@ export function List() {
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => setActive(false), 1500)
   }
-  // Where the whole list is in view there is nothing to slide; the slider stays in the page, and so does its gutter.
   const fits = page.items.length === page.total && (rows.at(-1)?.top ?? 0) + (rows.at(-1)?.height ?? 0) <= height
   const atEnd = visible.first > 0 && page.offset + visible.last === page.total - 1 // thumb at the track's end
   const at = held ?? (atEnd ? page.total - 1 : page.offset + visible.first)

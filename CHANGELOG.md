@@ -41,10 +41,13 @@ To move an existing gallery to this version, follow the
   signed ID token and keeps existing links.
 - Admin lists Users, Invites and Links with detail pages. Access compares
   what users see. Invites have an expiry, use count and prepared email.
-- Members can give a photo link a name and expiry and share it through
-  the phone's share menu, WhatsApp, Facebook, X or email.
-- An invite's or photo link's name is optional. An empty name gives a random
-  link. A chosen name gets eight random characters.
+- A member makes a link to a photo with one tap. It works for ever; tiles set
+  it to 1 year, 30 days or 7 days. Its last part can be given a name, which
+  gets eight random characters and replaces the old address. It can be shared
+  through the phone's share menu, WhatsApp, Facebook, X or email.
+- An invite works for 7 days, 30 days, 1 year or for ever, for one person
+  unless you allow more. Its name is optional and gets eight random
+  characters too.
 
 ### Changed
 
@@ -56,6 +59,7 @@ To move an existing gallery to this version, follow the
   nothing, is read at the first visit of a day. Raise
   `fs.inotify.max_user_watches` if the log asks for it.
 - A failed import is tried again after 10 seconds, then less and less often.
+  A source that cannot be read at start is read later, and the server runs on.
 - Old Trash is deleted at start and at most once a day while somebody is there.
 - A browser keeps previews for a day. After a right to see a photo is withdrawn,
   a browser that has its preview may show it that long. Signing out clears them
@@ -100,7 +104,10 @@ To move an existing gallery to this version, follow the
 - On a filtered list, Stories moved into Actions, so a phone's bar has room
   for the title.
 - Tap a person's name to change it: the new name replaces the old one on all
-  their photos.
+  their photos. A name that somebody already has is asked about first,
+  because it puts both on one card for good.
+- The gallery answers a tag or a name before it has written the files beside
+  the photos, which goes on in the background. A stop waits for them.
 - A name now stays with the person it was given to. Before, one tagged photo
   named everybody on it, so naming a child could name nearly the whole family.
   Names given before repair themselves.

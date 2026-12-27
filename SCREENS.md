@@ -159,6 +159,22 @@ With a fine pointer the controls fade after two idle seconds. An open panel,
 menu or keyboard focus keeps them visible. Tap the photo to restore them.
 Hidden controls leave the focus order. Video hides them until you pause.
 
+### Share
+
+Without a link the panel says that anyone with one can see the photo, and
+offers Create link. One tap makes a link that works for ever.
+
+With a link it shows the address whole. The last part is a field. A name typed
+there changes the address when you leave the field or press Enter: letters are
+added after the name, and the old address stops working. Below are Copy link,
+Share with an app where the device has it, and the tiles For ever, 1 year,
+30 days and 7 days. A tap on a tile sets the end of the link, counted from now,
+and the line below says it. Then come WhatsApp, Facebook, X, Email and Stop
+sharing, which asks first. An existing link has the shortest tile that reaches
+its end.
+
+A visitor without an account gets the gallery address of the photo to copy.
+
 ### Details and Trash
 
 Scroll, swipe up or choose Details to shrink the photo. The tool shows

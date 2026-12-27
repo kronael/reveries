@@ -1,65 +1,74 @@
 import { useEffect, useState } from 'react'
 import { request } from '../api/api'
+import type { Entry } from '../api/models'
 import { useAppContext } from '../AppContext'
 import { formatDay } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { LinkAddress } from './LinkAddress'
+
+const ends = [['forever', 'For ever'], ['365', '1 year'], ['30', '30 days'], ['7', '7 days']]
+
+/** A link's tile is the shortest one that reaches its end. */
+function endTile(expires?: string) {
+  if (!expires) return 'forever'
+  const days = (Date.parse(expires) - Date.now()) / 86_400_000
+  return days <= 7 ? '7' : days <= 30 ? '30' : '365'
+}
 
 export function SharePanel() {
-  const {fullEntry: entry, retryEntry} = useAppContext()
-  const [message, setMessage] = useState('')
+  const {fullEntry: entry, setShare} = useAppContext()
+  const [note, setNote] = useState({text: '', failed: false})
   const [saving, setSaving] = useState(false)
-  useEffect(() => setMessage(''), [entry?.id, entry?.share?.url])
+  useEffect(() => setNote({text: '', failed: false}), [entry?.id])
   if (!entry) return <p role="status">Loading photo…</p>
   const {id, share} = entry
   const canLink = !!window.__homeGallery?.user
   const url = share?.url ?? (canLink ? '' : toAbsoluteUrl(`view/${id}`))
+  const send = (address: string) => saving ? undefined : address
   const link = encodeURIComponent(url)
-
-  async function change(path: string, options: RequestInit) {
+  const say = (text: string, failed = false) => setNote({text, failed})
+  async function change(path: string, method: string, fields?: Record<string, string>, done = '') {
     setSaving(true)
+    say('')
     try {
-      await request(path, options)
-      retryEntry()
-    } catch (reason) { setMessage((reason as Error).message) }
+      setShare(id, await request<Entry['share']>(path, {method, body: fields && new URLSearchParams(fields)}))
+      say(done)
+    } catch (reason) { say((reason as Error).message, true) }
     setSaving(false)
   }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url)
-      setMessage('Link copied.')
-    } catch { setMessage('Could not copy. Select the link above and copy it.') }
-  }
+  const copy = () => navigator.clipboard.writeText(url).then(() => say('Link copied.'))
+    .catch(() => say('Could not copy. Select the link above and copy it.'))
+  const linkPath = `api/links/${encodeURIComponent(share?.name ?? '')}`
+  const message = note.text && <p role={note.failed ? 'alert' : 'status'}>{note.text}</p>
 
-  if (!url) return <form className="share" onSubmit={event => {
-    event.preventDefault()
-    const body = new URLSearchParams(new FormData(event.currentTarget) as never)
-    body.set('photo', id)
-    void change('api/links', {method: 'POST', body})
-  }}>
+  if (!url) return <div className="share">
     <p>Anyone with the link can see this {entry.type === 'video' ? 'video' : 'photo'}, without an account.</p>
-    <label>Link name, optional<input name="name" placeholder="random" autoCapitalize="none" autoComplete="off" /></label>
-    <small>Leave it empty for a random link. A name such as summer-lake gets random characters too, so nobody can guess it.</small>
-    <label>Link works for<select name="days" defaultValue="30">
-      <option value="7">7 days</option><option value="30">30 days</option>
-      <option value="365">1 year</option></select></label>
-    <button className="primary" disabled={saving}>Create link</button>
-    {message && <p role="alert">{message}</p>}
-  </form>
+    <button className="primary" disabled={saving} onClick={() => void change('api/links', 'POST', {photo: id})}>Create link</button>
+    {message}
+  </div>
   return <div className="share">
-    <input aria-label="Link" readOnly value={url} onFocus={event => event.target.select()} />
-    {'share' in navigator && <button onClick={() => void navigator.share({url}).catch(() => {})}>Share with an app</button>}
-    <button onClick={() => void copy()}>Copy link</button>
-    <a href={`https://wa.me/?text=${link}`} target="_blank" rel="noreferrer">WhatsApp</a>
-    <a href={`https://www.facebook.com/sharer/sharer.php?u=${link}`} target="_blank" rel="noreferrer">Facebook</a>
-    <a href={`https://x.com/intent/post?url=${link}`} target="_blank" rel="noreferrer">X</a>
-    <a href={`mailto:?subject=A%20photo%20for%20you&body=${link}`}>Email</a>
-    {message && <p role="status">{message}</p>}
     {share ? <>
-      <small>Works until {formatDay(share.expires)}.</small>
-      <button className="failed" onClick={() => {
-        if (window.confirm('Stop sharing? The link stops working for everyone.'))
-          void change(`api/links/${encodeURIComponent(share.name)}`, {method: 'DELETE'})
-      }}>Stop sharing</button>
-    </> : <small>Only people who can open this gallery can open the link.</small>}
+      <LinkAddress key={share.name} url={url} name={share.name} onRename={name =>
+        void change(linkPath, 'POST', {name}, 'The address changed. Send the new one.')} />
+      <small>Type a name of your own there: the old address stops working, and letters after the name keep strangers out.</small>
+    </> : <input aria-label="Link" readOnly value={url} onFocus={event => event.target.select()} />}
+    <button className="primary" disabled={saving} onClick={() => void copy()}>Copy link</button>
+    {'share' in navigator && <button disabled={saving} onClick={() => void navigator.share({url}).catch(() => {})}>Share with an app</button>}
+    {message}
+    {share && <>
+      <fieldset className="tiles" disabled={saving}>
+        <legend className="sr-only">The link works for</legend>
+        {ends.map(([days, label]) => <label key={days}><input type="radio" name="days" checked={endTile(share.expires) === days}
+          onChange={() => void change(linkPath, 'POST', {days})} />{label}</label>)}
+      </fieldset>
+      <small>{share.expires ? `Works until ${formatDay(share.expires)}.` : 'Works until you stop it.'}</small>
+    </>}
+    <a href={send(`https://wa.me/?text=${link}`)} target="_blank" rel="noreferrer">WhatsApp</a>
+    <a href={send(`https://www.facebook.com/sharer/sharer.php?u=${link}`)} target="_blank" rel="noreferrer">Facebook</a>
+    <a href={send(`https://x.com/intent/post?url=${link}`)} target="_blank" rel="noreferrer">X</a>
+    <a href={send(`mailto:?subject=A%20photo%20for%20you&body=${link}`)}>Email</a>
+    {share ? <button className="failed" disabled={saving} onClick={() => {
+      if (window.confirm('Stop sharing? The link stops working for everyone.')) void change(linkPath, 'DELETE')
+    }}>Stop sharing</button> : <small>Only people who can open this gallery can open the link.</small>}
   </div>
 }

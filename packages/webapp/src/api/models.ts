@@ -93,7 +93,7 @@ export interface Entry extends Omit<Item, 'play'> {
   tagQueries?: {name: string, query?: string, error?: string}[]
   plugin?: {inferenceVision?: {text?: {data: string}}}
   comments?: {id: string, name?: string, date: string, text: string, own: boolean}[]
-  share?: {name: string, url: string, expires: string}
+  share?: {name: string, url: string, expires?: string} // without expires it works for ever
 }
 
 export interface TagEvent {

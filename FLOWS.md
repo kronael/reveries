@@ -113,15 +113,18 @@ lose it, download again. See [encryption and missing files](ARCHITECTURE.md#albu
 
 ### Share a photo
 
-Open Share in the viewer. For a public link, choose 7 days, 30 days (the
-default) or 1 year. Add an optional name and choose Create link. Anyone with
-this link can see the photo until the displayed expiry, subject to [the
-creator's access](ARCHITECTURE.md#public-photo-links). Confirm Stop sharing to
-end it early. Without a signed-in account, Share offers the gallery address
-instead. The recipient needs access to the gallery.
+Open Share in the viewer and choose Create link. Anyone with this link can
+see the photo, subject to [the creator's
+access](ARCHITECTURE.md#public-photo-links). It works until you stop it. Copy
+link, Share with an app where the device has it, WhatsApp, Facebook, X or Email
+send it.
 
-Use Copy link, Share with an app if supported, or WhatsApp, Facebook, X
-or Email.
+For an end, tap 1 year, 30 days or 7 days; For ever takes it away again. For an
+address of your own, type over its last part and press Enter. Letters are added
+after the name so that nobody can guess it, and the address you sent before
+stops working. Confirm Stop sharing to end the link. Without a signed-in
+account, Share offers the gallery address instead. The recipient needs access
+to the gallery.
 
 ### Sign in and account
 

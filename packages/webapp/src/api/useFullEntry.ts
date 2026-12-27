@@ -27,8 +27,12 @@ export function useFullEntry(id: string) {
     setRefresh(value => value + 1)
   }
 
+  function setShare(id: string, share: Entry['share']) {
+    setFullEntry(current => current?.id === id ? {...current, share} : current)
+  }
+
   return {
-    fullEntry: fullEntry?.id.startsWith(id) ? fullEntry : null,
+    setShare, fullEntry: fullEntry?.id.startsWith(id) ? fullEntry : null,
     entryError, refresh, retryEntry,
   }
 }
