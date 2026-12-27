@@ -865,7 +865,7 @@ func TestAdminNamesAnInviteLink(t *testing.T) {
 		t.Fatalf("invite name = %q", name)
 	}
 	page := getPage(rig.routes, "/admin/invites/"+name, "root:rootpw")
-	if !strings.Contains(page, `value="https://h/reveries/join/`+name+`"`) {
+	if !strings.Contains(page, `>https://h/reveries/join/`+name+`</textarea>`) {
 		t.Fatalf("Admin does not show the named link: %.1200s", page)
 	}
 	join := adminCall{path: "/join/" + name}.serve(rig.routes)
