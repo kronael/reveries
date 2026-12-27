@@ -530,7 +530,7 @@ func TestSidecarKeepsTheTextOfOtherPrograms(t *testing.T) {
 	check := func(event events.Event, description string, tags ...string) {
 		t.Helper()
 		source = append(source, event)
-		if err := WriteEntry([]string{indexFile}, raw, source, "/usr/bin/exiftool"); err != nil {
+		if err := WriteEntry(testRoots(t, indexFile), raw, source, "/usr/bin/exiftool"); err != nil {
 			t.Fatal(err)
 		}
 		found, err := readExifTags("/usr/bin/exiftool", sidecar)

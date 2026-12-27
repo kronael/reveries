@@ -261,7 +261,7 @@ func TestWriteEntryWritesTagsAndCommentsAgainBeforeAnyReindex(t *testing.T) {
 		commentEvent("c1", "ana", "2026-01-03T00:00:00.000Z", "comment", "hello"),
 	}
 	sidecar := filepath.Join(sourceDir, "one.jpg.xmp")
-	if err := WriteEntry([]string{indexFile}, raw, source, ""); err != nil {
+	if err := WriteEntry(testRoots(t, indexFile), raw, source, ""); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(sidecar)
@@ -273,7 +273,7 @@ func TestWriteEntryWritesTagsAndCommentsAgainBeforeAnyReindex(t *testing.T) {
 		commentEvent("r1", "ana", "2026-01-04T00:00:00.000Z", "removeComment", "c1"),
 		commentEvent("t2", "", "2026-01-05T00:00:00.000Z", "removeTag", "new"),
 	)
-	if err := WriteEntry([]string{indexFile}, raw, source, ""); err != nil {
+	if err := WriteEntry(testRoots(t, indexFile), raw, source, ""); err != nil {
 		t.Fatal(err)
 	}
 	data, err = os.ReadFile(sidecar)
@@ -291,7 +291,7 @@ func TestWriteEntryUpdatesAnExistingSidecarAndKeepsItsOtherFields(t *testing.T) 
 		commentEvent("t1", "", "2026-01-02T00:00:00.000Z", "addTag", "fresh"),
 		commentEvent("c1", "ana", "2026-01-03T00:00:00.000Z", "comment", "hello"),
 	}
-	if err := WriteEntry([]string{indexFile}, raw, source, ""); err != nil {
+	if err := WriteEntry(testRoots(t, indexFile), raw, source, ""); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(sidecar)
@@ -300,4 +300,13 @@ func TestWriteEntryUpdatesAnExistingSidecarAndKeepsItsOtherFields(t *testing.T) 
 		!strings.Contains(text, "ana 2026-01-03: hello") || !strings.Contains(text, "GPSAltitude") {
 		t.Fatalf("xmp=%q err=%v", data, err)
 	}
+}
+
+func testRoots(t *testing.T, indexFile string) map[string]string {
+	t.Helper()
+	roots, err := IndexRoots([]string{indexFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return roots
 }

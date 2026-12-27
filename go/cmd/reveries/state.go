@@ -187,6 +187,11 @@ func (gallery *Gallery) writeSidecars(targets []string) {
 	}
 	gallery.sourceMutex.Lock()
 	defer gallery.sourceMutex.Unlock()
+	roots, err := galleryexport.IndexRoots(indexFiles)
+	if err != nil {
+		gallery.errorf("write sidecars: %v", err)
+		return
+	}
 	generation := gallery.snapshot()
 	wanted := map[string]bool{}
 	for _, id := range targets {
@@ -196,7 +201,7 @@ func (gallery *Gallery) writeSidecars(targets []string) {
 		if !wanted[entryID(entry)] {
 			continue
 		}
-		if err := galleryexport.WriteEntry(indexFiles, entry.Raw, generation.events, ""); err != nil {
+		if err := galleryexport.WriteEntry(roots, entry.Raw, generation.events, ""); err != nil {
 			gallery.errorf("write sidecar of %s: %v", entryID(entry), err)
 		}
 	}

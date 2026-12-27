@@ -43,7 +43,7 @@ var errExternalSidecar = errors.New("external sidecar")
 
 // ExportMeta applies durable events and publishes tag changes to XMP sidecars.
 func ExportMeta(options MetaOptions) (MetaResult, error) {
-	roots, err := indexRoots(options.IndexFiles)
+	roots, err := IndexRoots(options.IndexFiles)
 	if err != nil {
 		return MetaResult{}, err
 	}
@@ -78,12 +78,8 @@ func ExportMeta(options MetaOptions) (MetaResult, error) {
 // tags and its comments. In a sidecar that exists it changes only the tags and
 // comment lines of the gallery and keeps all other text. It writes over a sidecar the index does not know or
 // whose checksum changed, so the caller must be the only writer of the files.
-// It reports every file it could not write.
-func WriteEntry(indexFiles []string, raw []byte, source []events.Event, exiftool string) error {
-	roots, err := indexRoots(indexFiles)
-	if err != nil {
-		return err
-	}
+// It reports every file it could not write. The roots come from IndexRoots.
+func WriteEntry(roots map[string]string, raw []byte, source []events.Event, exiftool string) error {
 	var entry metadataEntry
 	if err := json.Unmarshal(raw, &entry); err != nil {
 		return err
@@ -227,7 +223,8 @@ func (entry *metadataTaggable) TagsValue() []string {
 	return *entry.Tags
 }
 
-func indexRoots(files []string) (map[string]string, error) {
+// IndexRoots reads the source folder of every index, keyed by the index name.
+func IndexRoots(files []string) (map[string]string, error) {
 	roots := map[string]string{}
 	for _, filename := range files {
 		index, exists, err := galleryindex.Read(filename)
