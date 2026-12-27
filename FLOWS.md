@@ -69,8 +69,9 @@ remove tags. Choose Done to leave. Check the [target count and save status](SCRE
 before leaving the page. In Settings, choose Users and tick Show tags to
 see someone's tags in Albums, Details and Edit tags.
 
-Name this person, the title of an unnamed person's list, adds `person/<name>`
-to every loaded photo. Other photos can inherit the name through the group.
+The title of a person's list names them: Name this person adds `person/<name>`
+to all their photos, and a tap on a name changes it on all of them. Other
+photos of their face group inherit the name.
 See [how names and merges work](ARCHITECTURE.md#names-and-merges).
 
 Open Details, write in Add a comment and choose Post. The newest comment

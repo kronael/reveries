@@ -186,8 +186,8 @@ describe('responsive screens', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/people'))
   })
 
-  /** A person's bar shows their face, and without a name the title names them. */
-  it('shows the face of a person and offers the name as the title', async () => {
+  /** A person's bar shows their face, and the title gives or changes their name. */
+  it('shows the face of a person and names them in the title', async () => {
     seed()
     window.__homeGallery!.searchQuery = 'face:seed.1'
     Object.assign(window.__homeGallery!.searchPage!, {title: 'Unnamed person', nameable: true, face: 'seed.1'})
@@ -198,11 +198,11 @@ describe('responsive screens', () => {
     expect(screen.queryByText('Unnamed person')).toBeNull()
     view.unmount()
     window.__homeGallery!.searchQuery = '(tag:"person/Anna")'
-    Object.assign(window.__homeGallery!.searchPage!, {title: 'Anna', nameable: false})
+    Object.assign(window.__homeGallery!.searchPage!, {title: 'Anna', name: 'Anna', nameable: true})
     renderGallery(`/photos?${new URLSearchParams({q: '(tag:"person/Anna")'})}`)
     await findTile('photo-0')
     expect(document.querySelector('.page-title')!.textContent).toBe('Anna · 2 photos')
-    expect(document.querySelector('.page-title button')).toBeNull()
+    expect(document.querySelector('.page-title button')!.getAttribute('title')).toBe('Rename')
   })
 
   /** Touch screens hide the Shortcuts button; keyboards and remotes keep it. */

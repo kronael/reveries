@@ -149,10 +149,11 @@ func (anchor faceAnchor) isSameFace(other faceAnchor) bool {
 			max(anchor.height, other.height)/2
 }
 
-// A replacement seed must have the unique largest overlap of individual faces.
+// A replacement seed, or a name since changed, is the card with the unique
+// largest overlap of individual faces.
 func resolvePerson(cards map[string]*personCard, action events.Action) *personCard {
-	if !strings.HasPrefix(action.Action, "face:") {
-		return cards[action.Action]
+	if card := cards[action.Action]; card != nil && !strings.HasPrefix(action.Action, "face:") {
+		return card
 	}
 	var best *personCard
 	maxHits := 0

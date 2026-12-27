@@ -219,8 +219,8 @@ them and exits 0. A range of `bytes=-0` returns 416 with `Content-Range: bytes *
   Invalid values return 400.
 - [Search](go/cmd/reveries/search.go) `GET /api/search.json` returns items,
   total, offset, limit, `title` and month offsets in date order. Face searches
-  can set `nameable`. A list of one person has that person's `face`, and the
-  name as `title` once they have one. If `around` names a hidden or missing
+  and lists of one person set `nameable`. A list of one person has that
+  person's `face`, and their `name`, also as `title`, once they have one. If `around` names a hidden or missing
   entry, paging uses `offset`. See [Stories](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
   and [slideshow timing](#the-slideshow-plays-any-list-the-stream-can-show).
 - [Suggestions](go/cmd/reveries/suggest.go) `GET /api/suggest.json` lists tags,
@@ -957,8 +957,10 @@ clearest matching face among visible members, the larger one in a tie. The
 browser shows it from [`/files/faces/`](#gallery-data), on the card and in the
 bar of the person's list. A named card without a face has its covers only.
 
-Name this person sends one ordinary `addTag person/<name>` event for the
-loaded photos of a face search. Giving two groups the same name combines
+The title of a person's list sends one ordinary event for all photos of the
+list and of the name it had: `removeTag` of each stored spelling of the old
+name, then `addTag person/<name>`. A merge of named people finds them by their
+recorded faces under the new name. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
 stored spelling. Derived names respect stored removals across case spellings.
 If two people look alike and share a group, remove the name from the

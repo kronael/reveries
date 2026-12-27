@@ -143,15 +143,60 @@ describe('gallery routes', () => {
     worker.use(http.post('*/api/events', async ({request}) => {
       events.push(await request.json() as TagEvent)
       return new HttpResponse(null, {status: 201})
-    }))
+    }), http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)))
     renderGallery('/photos?q=face%3Aabc.0')
     await menuAction('Name this person')
     await waitFor(() => expect(events).toHaveLength(1))
-    expect(prompt).toHaveBeenCalledWith('Name this person')
+    expect(prompt).toHaveBeenCalledWith('Name this person', '')
     expect(events[0]).toEqual({type: 'userAction',
       id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
       targetIds: ['one', 'two'], actions: [{action: 'addTag', value: 'person/Anna'}]})
     expect(screen.getByRole('button', {name: 'Actions'}).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  /** A rename reaches every photo of the person, also those not loaded, in one event. */
+  it('renames a person on all their photos', async () => {
+    seed()
+    const query = 'tag:"person/Ana"'
+    window.__homeGallery!.searchQuery = query
+    Object.assign(window.__homeGallery!.searchPage!, {total: 1001, title: 'Ana', name: 'Ana', nameable: true})
+    const photo = (number: number) => item({id: `photo-${number}`, tags: number ? ['person/Ana'] : ['person/ana', 'sun']})
+    const events: TagEvent[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('q') !== query) return HttpResponse.json(searchPage([]))
+      const offset = Number(params.get('offset'))
+      const limit = Number(params.get('limit'))
+      return HttpResponse.json({...searchPage(Array.from({length: Math.min(limit, 1001 - offset)},
+        (_, index) => photo(offset + index))), offset, total: 1001, title: 'Ana', name: 'Ana', nameable: true})
+    }), http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      return new HttpResponse(null, {status: 201})
+    }))
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('Anna "A"')
+    renderGallery(`/photos?${new URLSearchParams({q: query})}`)
+    const title = await screen.findByTitle('Rename')
+    act(() => title.click())
+    await waitFor(() => expect(events).toHaveLength(1))
+    expect(prompt).toHaveBeenCalledWith('Name this person', 'Ana')
+    expect(events[0].targetIds).toHaveLength(1001)
+    expect(events[0].actions).toEqual([{action: 'removeTag', value: 'person/ana'},
+      {action: 'removeTag', value: 'person/Ana'}, {action: 'addTag', value: 'person/Anna "A"'}])
+    await waitFor(() => expect(new URL(screen.getByLabelText('Current URL').textContent!, location.href)
+      .searchParams.get('q')).toBe('tag:"person/Anna \\"A\\""'))
+  })
+
+  it('says why a name was not saved', async () => {
+    seed()
+    window.__homeGallery!.searchQuery = 'face:abc.0'
+    window.__homeGallery!.searchPage!.nameable = true
+    vi.spyOn(window, 'prompt').mockReturnValue('Anna')
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)),
+      http.post('*/api/events', () => HttpResponse.error()))
+    renderGallery('/photos?q=face%3Aabc.0')
+    await userEvent.click(await screen.findByRole('button', {name: 'Name this person'}))
+    expect((await screen.findByRole('alert')).textContent).toBe('The name was not saved. No connection. Try again.')
+    expect(screen.getByRole('button', {name: 'Name this person'})).toBeTruthy()
   })
 
   /** Empty or cancelled names leave the event log unchanged. */

@@ -188,6 +188,8 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
 .viewer-caption { font-size: 14px; }
 .viewer-caption:has(+ .story-search) { flex: 1 0 auto; }
 .gallery-bar .name-person { border: 0; background: transparent; color: var(--accent); padding: 0; font: 600 16px/1.2 "Source Sans 3", system-ui, sans-serif; text-align: left; }
+/* A name is a title that a tap changes. */
+.gallery-bar .name-person.named { color: inherit; font: inherit; }
 .page-title small { color: var(--ink-2); font-size: 14px; }
 .gallery-bar > .avatar { flex-shrink: 0; }
 .gallery-bar .story-search { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }

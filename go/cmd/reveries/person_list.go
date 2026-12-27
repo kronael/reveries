@@ -44,7 +44,8 @@ func personTemplate(generation *galleryGeneration, seed, name string) *suggestio
 	return generation.metadata[generation.byID[entryID(generation.groups[group].seed)]].people[group]
 }
 
-// setListPerson gives a list of one person that person's name and face.
+// setListPerson gives a list of one person that person's name and face, and
+// lets the name be given or changed there.
 func (gallery *Gallery) setListPerson(request *http.Request, generation *galleryGeneration,
 	entries []*query.Entry, text string, page *searchPage,
 ) error {
@@ -64,11 +65,12 @@ func (gallery *Gallery) setListPerson(request *http.Request, generation *gallery
 			return nil
 		}
 		if person.name != "" {
-			page.Title, page.Nameable = person.name, false
+			page.Title, page.Name = person.name, person.name
 		}
 		people = append(people, person)
 	case "tag":
 		if kind, name := browseTag(value); kind == "person" {
+			page.Name, page.Nameable = name, true
 			people = append(people, personTemplate(generation, "", name))
 		}
 	case "person":
@@ -80,8 +82,9 @@ func (gallery *Gallery) setListPerson(request *http.Request, generation *gallery
 			if row.browseKey != "person:"+value {
 				continue
 			}
+			page.Nameable = true
 			if row.browseTitle != "Unnamed person" {
-				page.Title = row.browseTitle
+				page.Title, page.Name = row.browseTitle, row.browseTitle
 			}
 			seed, _ := strings.CutPrefix(part, "face:")
 			name, _ := strings.CutPrefix(part, "person:person/")

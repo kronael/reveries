@@ -284,3 +284,101 @@ func TestAMergedPersonsListBearsTheName(t *testing.T) {
 		t.Fatalf("merged list title %q, face %q", page.Title, page.Face)
 	}
 }
+
+// A person page offers its name for a change, and a change of it keeps a merge.
+func TestAPersonsListTellsTheNameToChange(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	current, err := gallery.newAccess([]userConfig{{Username: "alice", Password: "{PLAIN}pa"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState = current
+	read := func(query string) searchPage {
+		t.Helper()
+		res := adminCall{path: "/api/search.json?q=" + url.QueryEscape(query), login: alicePass}.serve(gallery.routes())
+		var page searchPage
+		if err := json.Unmarshal(res.Body.Bytes(), &page); err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	tag := func(id string, actions ...events.Action) {
+		t.Helper()
+		var targets []string
+		for _, item := range read("face:" + fmt.Sprintf("%040x.0", 2)).Items {
+			targets = append(targets, item.ID)
+		}
+		if _, err := gallery.acceptEvent(events.Event{Type: "userAction", ID: id, TargetIDs: targets, Actions: actions}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := "face:" + fmt.Sprintf("%040x.0", 2)
+	if page := read(first); page.Name != "" || !page.Nameable {
+		t.Fatalf("unnamed list: %+v", page)
+	}
+	res := adminCall{method: http.MethodPost, path: "/api/people/merge", login: alicePass,
+		form: url.Values{"left": {first}, "right": {"face:" + fmt.Sprintf("%040x.0", 7)}},
+	}.serve(gallery.routes())
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("merge: %d %s", res.Code, res.Body)
+	}
+	merged := "person:" + gallery.snapshot().peopleMerges.history[0].ID
+	if page := read(merged); page.Title != "Merged person" || page.Name != "" || !page.Nameable {
+		t.Fatalf("unnamed merged list: title %q name %q nameable %v", page.Title, page.Name, page.Nameable)
+	}
+	tag("name", events.Action{Action: "addTag", Value: "person/Ana"})
+	for _, query := range []string{first, `tag:"person/Ana"`, merged} {
+		if page := read(query); page.Title != "Ana" || page.Name != "Ana" || !page.Nameable {
+			t.Fatalf("%s: title %q name %q nameable %v", query, page.Title, page.Name, page.Nameable)
+		}
+	}
+	tag("rename", events.Action{Action: "removeTag", Value: "person/Ana"},
+		events.Action{Action: "addTag", Value: "person/Anna"})
+	for _, query := range []string{first, `tag:"person/Anna"`, merged} {
+		if page := read(query); page.Name != "Anna" {
+			t.Fatalf("renamed, %s: name %q", query, page.Name)
+		}
+	}
+	// Naming back restores the name.
+	tag("back", events.Action{Action: "removeTag", Value: "person/Anna"},
+		events.Action{Action: "addTag", Value: "person/Ana"})
+	if page := read(first); page.Name != "Ana" || read(`tag:"person/Anna"`).Total != 0 {
+		t.Fatalf("named back: %+v", page)
+	}
+}
+
+// A merge of two named people follows a new name by their faces.
+func TestAMergeFollowsANewNameOfItsPeople(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	current, err := gallery.newAccess([]userConfig{{Username: "alice", Password: "{PLAIN}pa"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState = current
+	tag := func(id, action, value string, photos ...int) {
+		t.Helper()
+		var targets []string
+		for _, photo := range photos {
+			targets = append(targets, fmt.Sprintf("%040x", photo))
+		}
+		if _, err := gallery.acceptEvent(events.Event{Type: "userAction", ID: id, TargetIDs: targets,
+			Actions: []events.Action{{Action: action, Value: value}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tag("a", "addTag", "person/Ana", 2, 3, 4, 5)
+	tag("b", "addTag", "person/Bo", 6, 7)
+	res := adminCall{method: http.MethodPost, path: "/api/people/merge", login: alicePass,
+		form: url.Values{"left": {"person:person/ana"}, "right": {"person:person/bo"}},
+	}.serve(gallery.routes())
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("merge: %d %s", res.Code, res.Body)
+	}
+	tag("c", "removeTag", "person/Ana", 1, 2, 3, 4, 5)
+	tag("d", "addTag", "person/Anna", 1, 2, 3, 4, 5, 6, 7)
+	view := gallery.snapshot().peopleMerges
+	card := view.merged["person:"+view.history[0].ID]
+	if card.row.browseTitle != "Anna" || len(card.parts) == 0 {
+		t.Fatalf("merged card %q of %v", card.row.browseTitle, card.parts)
+	}
+}

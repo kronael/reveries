@@ -61,6 +61,7 @@ type searchPage struct {
 	Title     string         `json:"title"`
 	Nameable  bool           `json:"nameable"`
 	Face      string         `json:"face,omitempty"` // of the one person the list is of
+	Name      string         `json:"name,omitempty"` // of that person, once they have one
 	Notice    string         `json:"notice,omitempty"`
 	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
 	Story     *storyPlace    `json:"story,omitempty"`

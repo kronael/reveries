@@ -34,6 +34,7 @@ export interface Page {
   title: string
   nameable: boolean
   face?: string
+  name?: string
   notice?: string
   inTrash?: boolean
   story?: {search: string, query: string}

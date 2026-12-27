@@ -7,13 +7,13 @@ import { Icon } from './Icon'
 import { countLabel, formatDay } from '../utils/format'
 import { SelectionBar } from './SelectionBar'
 import { SortControl } from './SortControl'
-import { createUuid } from '../panels/useTagWrites'
+import { usePersonName } from './usePersonName'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const app = useAppContext()
   const {config, route, panel, openPanel, chrome,
-    canSearch, selectMode, page, editable, sendTag,
+    canSearch, selectMode, page, editable,
     index, home, back, searchHome, go, loading} = app
   const group = route.name === 'photos' && !!route.query
   const caption = index < 0 ? '' :
@@ -28,11 +28,7 @@ export function NavBar({children}: {children?: ReactNode}) {
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
-  function namePerson() {
-    const name = window.prompt('Name this person')?.trim()
-    if (name) void sendTag({type: 'userAction', id: createUuid(), targetIds: page.items.map(item => item.id),
-      actions: [{action: 'addTag', value: `person/${name}`}]})
-  }
+  const naming = usePersonName()
   const homeButton = <button className="icon in-tabs" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>
   if (selectMode && (panel === 'tag' || panel === 'move' || panel === 'zip')) return null
   const classes = [
@@ -43,15 +39,14 @@ export function NavBar({children}: {children?: ReactNode}) {
     route.home && route.query ? 'search-results-bar' : '',
     route.name === 'play' ? 'play-bar' : '',
   ].join(' ')
-  return <header className={classes}>
+  return <><header className={classes}>
     {!selectMode && (group || route.viewer || route.name === 'play') && <button className="icon" aria-label="Back"
       title="Back" onClick={() => route.viewer ? leaveViewer(app) : back()}><Icon name="back" /></button>}
     {!selectMode && !group && (!route.home || route.query) && homeButton}
     {!selectMode && group && page.face &&
       <img className="avatar" alt="" src={toAbsoluteUrl(`files/faces/${page.face}`)} />}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{!group ? text : <>
-      {editable && page.nameable && page.total > 0
-        ? <button className="name-person" onClick={namePerson}>Name this person</button> : page.title}
+      {editable && page.nameable && page.total > 0 ? naming.button : page.title}
       {count && <small><span className="count-separator"> · </span>{countLabel(page)}</small>}</>}</span>}
     {route.viewer && page.story?.search && <button className="story-search" title="Show the whole story"
       onClick={() => go(viewerPath(route.id, page.story!.query))}><span>{page.story.search}</span> ×</button>}
@@ -71,5 +66,5 @@ export function NavBar({children}: {children?: ReactNode}) {
       {(route.viewer || route.name === 'play') && <button className="icon help-button" aria-label="Shortcuts" title="Shortcuts"
         aria-expanded={panel === 'help'} onClick={() => openPanel('help', true)}>?</button>}
     </>}
-  </header>
+  </header>{group && naming.error}</>
 }

@@ -135,7 +135,7 @@ func TestAListOfOnePersonHasTheirNameAndFace(t *testing.T) {
 	}
 	// The same link after the naming, and the named card's own link.
 	for _, text := range []string{seed, `(tag:"person/Anna")`} {
-		if page := list(text); page.Face != face || page.Nameable || page.Title != "Anna" || page.Total != 3 {
+		if page := list(text); page.Face != face || page.Name != "Anna" || page.Title != "Anna" || page.Total != 3 {
 			t.Fatalf("%s = %+v", text, page)
 		}
 	}

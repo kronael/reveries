@@ -94,8 +94,13 @@ To move an existing gallery to this version, follow the
   instead of rows per year. The server cuts small face pictures, about 10 KB
   each, so the page loads far less.
 - A person, album, trip, place, story or year opens one kind of page with Back
-  first in its bar, a person's with their face and a Name this person title.
-  The viewer and slideshow bars have Back too.
+  first in its bar, a person's with their face and their name, or Name this
+  person. The viewer and slideshow bars have Back too.
+- Tap a person's name to change it: the new name replaces the old one on all
+  their photos.
+- A name now stays with the person it was given to. Before, one tagged photo
+  named everybody on it, so naming a child could name nearly the whole family.
+  Names given before repair themselves.
 - A person's link works from any face of that person, and says so when they
   were sorted anew.
 - Imports continue during inference outages. Missing fields follow when
