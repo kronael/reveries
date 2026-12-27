@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { pushEvent, search } from '../api/api'
 import type { Item } from '../api/models'
@@ -26,8 +26,10 @@ async function allPhotos(queries: string[]) {
 
 /** A person list's title, which gives or changes the name on all their photos, and why that failed. */
 export function usePersonName() {
-  const {route, page} = useAppContext()
+  const {route, page, hold, handOver} = useAppContext()
   const location = useLocation()
+  const here = useRef(location.key)
+  here.current = location.key
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState({at: '', reason: ''})
 
@@ -37,20 +39,25 @@ export function usePersonName() {
     if (!name || name === old) return
     setSaving(true)
     setFailed({at: '', reason: ''})
+    let release
     try {
       const photos = await allPhotos(old ? [route.query, tagQuery(old)] : [route.query])
       const spellings = new Set(old ? photos.flatMap(item => item.tags?.filter(tag => isNameTag(tag, old)) ?? []) : [])
+      release = isNamedList(route.query) ? hold() : undefined
       // The removal comes first: after the new tag it would also remove a new spelling.
       await pushEvent({type: 'userAction', id: createUuid(), targetIds: photos.map(item => item.id),
         actions: [...[...spellings].map(value => ({action: 'removeTag' as const, value})),
           {action: 'addTag', value: `person/${name}`}]})
-      // The old name's list is empty now.
-      if (isNamedList(route.query))
+      // The old name's list is empty now. Somebody who went elsewhere stays there.
+      if (release && here.current === location.key) {
+        handOver(tagQuery(name))
         navigate(photosPath(tagQuery(name)), {replace: true, state: location.state})
+      }
     } catch (reason) {
       setFailed({at: location.key, reason: reason instanceof TypeError
         ? 'No connection. Try again.' : (reason as Error).message})
     } finally {
+      release?.()
       setSaving(false)
     }
   }

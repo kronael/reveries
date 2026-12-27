@@ -204,6 +204,54 @@ describe('gallery routes', () => {
       .searchParams.get('q')).toBe('tag:"person/Petr"'))
   })
 
+  /** The old name's list is empty as soon as the change is in, before the answer and the new list are there. */
+  it.each([['tag:"person/Ana"', false], ["tag:'person/Petr \"Starý\"'", false], ['tag:"person/Ana"', true]])(
+    'keeps the photos of %s while it is renamed, and leaves alone who went elsewhere: %s', async (query, leaves) => {
+      seed()
+      window.__homeGallery!.searchQuery = query
+      const old = {...searchPage([item({id: 'one', tags: []})]), title: 'Ana', name: 'Ana', nameable: true}
+      Object.assign(window.__homeGallery!.searchPage!, old)
+      let stream: ReadableStreamDefaultController<Uint8Array>
+      let renamed = false
+      let answer = () => {}
+      worker.use(http.get('*/api/events/stream', () => new HttpResponse(new ReadableStream({
+        start: controller => { stream = controller },
+      }), {headers: {'Content-Type': 'text/event-stream'}})),
+      http.get('*/api/search.json', async ({request}) => {
+        const asked = new URL(request.url).searchParams.get('q')!
+        if (asked === 'tag:"person/Petr"') {
+          if (!renamed) return HttpResponse.json(searchPage([]))
+          await delay(300)
+          return HttpResponse.json({...old, title: 'Petr', name: 'Petr'})
+        }
+        return HttpResponse.json(renamed ? searchPage([]) : old)
+      }), http.post('*/api/events', async () => {
+        renamed = true
+        stream.enqueue(new TextEncoder().encode('data: {"type":"userAction"}\n\n'))
+        await new Promise<void>(resolve => { answer = resolve })
+        return new HttpResponse(null, {status: 201})
+      }))
+      vi.spyOn(window, 'prompt').mockReturnValue('Petr')
+      const {router} = renderGallery(`/photos?${new URLSearchParams({q: query})}`)
+      const at = () => new URL(screen.getByLabelText('Current URL').textContent!, location.href)
+      await waitFor(() => expect(stream).toBeTruthy())
+      await userEvent.click(await screen.findByTitle('Rename'))
+      await waitFor(() => expect(renamed).toBe(true))
+      await delay(200)
+      expect(tile('one')).not.toBeNull()
+      expect(screen.queryByText('This person was sorted anew.')).toBeNull()
+      if (leaves) await act(() => router.navigate('/photos?q=year%3A2024'))
+      answer()
+      if (leaves) {
+        await delay(200)
+        expect(at().searchParams.get('q')).toBe('year:2024')
+        return
+      }
+      await waitFor(() => expect(at().searchParams.get('q')).toBe('tag:"person/Petr"'))
+      expect(tile('one')).not.toBeNull()
+      await screen.findByRole('button', {name: 'Petr'})
+    })
+
   it('says why a name was not saved', async () => {
     seed()
     window.__homeGallery!.searchQuery = 'face:abc.0'

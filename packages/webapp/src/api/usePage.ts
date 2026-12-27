@@ -20,6 +20,9 @@ export function usePage(query: string, around: string, slideshow: boolean) {
   const initialized = useRef(false)
   const loadedQuery = useRef(query)
   const firstVisible = useRef(initial?.offset || 0)
+  // A rename empties the old name's list before the new one is there, so what is shown stays over both.
+  const held = useRef(false)
+  const heir = useRef('') // the query that takes the shown photos over
 
   const load = useCallback((mode: 'reset' | 'more' | 'before', offset: number,
     id = '') => {
@@ -59,6 +62,7 @@ export function usePage(query: string, around: string, slideshow: boolean) {
         current.current = next
         setPage(next)
         setPageQuery(query)
+        heir.current = ''
         setRevision(value => value + 1)
         return next
       }).catch(reason => {
@@ -81,12 +85,15 @@ export function usePage(query: string, around: string, slideshow: boolean) {
       return
     }
     initialized.current = true
-    const shown = loadedQuery.current === query ?
+    const kept = heir.current === query
+    const shown = kept || loadedQuery.current === query ?
       current.current.items[firstVisible.current - current.current.offset]?.id || '' : ''
     loadedQuery.current = query
-    current.current = empty
-    setPage(empty)
-    setPageQuery(undefined)
+    if (!kept) {
+      current.current = empty
+      setPage(empty)
+      setPageQuery(undefined)
+    }
     firstVisible.current = 0
     void load('reset', 0, around || shown).then(next => {
       const index = next && !around ? next.items.findIndex(item => item.id === shown) : -1
@@ -102,6 +109,7 @@ export function usePage(query: string, around: string, slideshow: boolean) {
   useEffect(() => () => controller.current?.abort(), [])
 
   function reset(offset = 0, id = '') {
+    if (held.current) return Promise.resolve(current.current)
     firstVisible.current = offset
     return load('reset', offset, id)
   }
@@ -119,7 +127,14 @@ export function usePage(query: string, around: string, slideshow: boolean) {
     return load('before', Math.max(0, current.current.offset - 200))
   }
 
-  const isCurrent = pageQuery === query
+  /** Keeps the shown list until the returned function is called. */
+  function hold() {
+    held.current = true
+    return () => { held.current = false }
+  }
+  const handOver = (next: string) => { heir.current = next }
+
+  const isCurrent = pageQuery === query || heir.current === query
   return {page: isCurrent ? page : empty, pageQuery, loading: loading || (!isCurrent && !error),
-    error, revision, firstVisible, reset, more, before}
+    error, revision, firstVisible, reset, more, before, hold, handOver}
 }
