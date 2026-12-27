@@ -61,9 +61,11 @@ LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
 
 STOPSIGNAL SIGINT
 
+# bash asks by itself, so that a check does not start a Python each time.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD ["python", "-c", \
-    "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/ready' % os.environ['UVICORN_PORT'], timeout=3)"]
+  CMD ["bash", "-c", \
+    "exec 3<>/dev/tcp/127.0.0.1/$UVICORN_PORT && printf 'GET /ready HTTP/1.0\\r\\n\\r\\n' >&3 && read -r _ status _ <&3 && [ $status = 200 ]"]
 
-ENTRYPOINT ["python", "-m", "uvicorn"]
+# Docker stores every line on its disk: no line per request.
+ENTRYPOINT ["python", "-m", "uvicorn", "--no-access-log"]
 CMD ["main:app"]
