@@ -33,7 +33,7 @@ export function SharePanel() {
     try {
       const next = await request<Entry['share']>(path, {method, body: fields && new URLSearchParams(fields)})
       setShare(id, next)
-      if (fields?.name) await copy(next!.url, 'The address changed. The new link is copied.', 'The address changed. Send the new one.')
+      if (fields?.name) await copy(next!.url, 'The address changed. The new link is copied.', 'The address changed. Tap Copy link.')
     } catch (reason) { say((reason as Error).message, true) }
     setSaving(false)
   }
