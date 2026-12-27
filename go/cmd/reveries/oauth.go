@@ -112,7 +112,7 @@ func (gallery *Gallery) handleProviderStart(
 	}
 	client, _, err := gallery.oauthClient(name, settings)
 	if err != nil {
-		gallery.refusedSignIn(request, fmt.Sprintf("Failed to reach %s: %s", name, server.ErrorChain(err)))
+		gallery.failedSignIn(fmt.Sprintf("Failed to reach %s: %s", name, server.ErrorChain(err)))
 		writeError(writer, http.StatusBadGateway, "The sign-in service does not answer. Try again later")
 		return
 	}
@@ -165,7 +165,12 @@ func (gallery *Gallery) handleProviderCallback(
 	}
 	id, err := gallery.fetchIdentity(request.Context(), name, settings, query.Get("code"), query.Get("state"))
 	if err != nil {
-		gallery.refusedSignIn(request, fmt.Sprintf("Failed to sign in with %s: %s", name, server.ErrorChain(err)))
+		line := fmt.Sprintf("Failed to sign in with %s: %s", name, server.ErrorChain(err))
+		if isOutage(err) {
+			gallery.failedSignIn(line)
+		} else {
+			gallery.refusedSignIn(request, line)
+		}
 		writeError(writer, http.StatusBadRequest, "The sign-in with the provider failed")
 		return
 	}
@@ -212,6 +217,22 @@ func (gallery *Gallery) handleProviderCallback(
 	}
 	gallery.startSession(writer, users[index].Username)
 	redirect(writer, pending.returnTo)
+}
+
+// providerDown is the answer of a provider that cannot serve.
+type providerDown string
+
+func (down providerDown) Error() string { return string(down) }
+
+// isOutage says that the provider could not answer, as opposed to refusing.
+func isOutage(err error) bool {
+	if answer, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
+		return answer.Response.StatusCode >= http.StatusInternalServerError
+	}
+	_, unreachable := errors.AsType[*url.Error](err)
+	_, down := errors.AsType[providerDown](err)
+	// go-oidc drops the cause of a failed fetch of the keys
+	return unreachable || down || strings.Contains(err.Error(), "fetching keys ")
 }
 
 func (gallery *Gallery) linkInvited(token, name, id string) (string, error) {
@@ -296,6 +317,9 @@ func fetchFacebookID(ctx context.Context, settings providerConfig, token string)
 	}
 	// close error unactionable
 	defer response.Body.Close() //nolint:errcheck
+	if response.StatusCode >= http.StatusInternalServerError {
+		return "", providerDown(fmt.Sprintf("%s answered %d", request.URL.Host, response.StatusCode))
+	}
 	if response.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%s answered %d", request.URL.Host, response.StatusCode)
 	}

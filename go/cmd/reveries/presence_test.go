@@ -399,17 +399,22 @@ func TestAStrangerWritesNoLinePerRequest(t *testing.T) {
 	gallery.errorLogger.SetOutput(&logs)
 	routes := gallery.routes()
 	for range 20 {
-		refused := httptest.NewRequest(http.MethodPost, "/auth/passkey/finish", strings.NewReader("junk"))
+		refused := httptest.NewRequest(http.MethodPost, "/auth/new-passkey", strings.NewReader("invite=junk"))
+		refused.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		refused.RemoteAddr = "203.0.113.5:1234"
 		routes.ServeHTTP(httptest.NewRecorder(), refused)
 		wrong := httptest.NewRequest(http.MethodGet, "/api/events.json", nil)
 		wrong.RemoteAddr = "203.0.113.6:1234"
 		wrong.SetBasicAuth("alice", "wrong")
 		routes.ServeHTTP(httptest.NewRecorder(), wrong)
+		expired := httptest.NewRequest(http.MethodPost, "/auth/passkey/finish", strings.NewReader("junk"))
+		expired.RemoteAddr = "203.0.113.7:1234"
+		routes.ServeHTTP(httptest.NewRecorder(), expired)
 	}
 	got := logs.String()
-	if strings.Count(got, "\n") != 2 || !strings.Contains(got, `ip "203.0.113.5"`) ||
-		!strings.Contains(got, `ip "203.0.113.6"`) {
+	if strings.Count(got, "\n") != 3 || !strings.Contains(got, `ip "203.0.113.5"`) ||
+		!strings.Contains(got, `ip "203.0.113.6"`) || strings.Contains(got, "203.0.113.7") ||
+		!strings.Contains(got, "this took too long") {
 		t.Fatalf("log = %q", got)
 	}
 }

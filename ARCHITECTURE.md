@@ -289,7 +289,9 @@ The web app is read into memory at start, so a request without a sign-in reaches
 no disk unless a public view lets it see photos. Refused passwords, passkeys and
 provider sign-ins are [logged](go/internal/server/guesses.go) with the client
 address at most once a minute for an address: the first at once, then the last
-one with the count. Past 100 addresses the rest share one count.
+one with the count. Past 100 addresses the rest share one count. Only such a
+refusal asks to `Block client`. A provider that cannot answer and a passkey
+prompt that expired are error lines without an address, at most one a minute.
 
 ### Sign-in is the gate for requests with any Host
 

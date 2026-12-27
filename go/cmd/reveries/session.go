@@ -214,6 +214,12 @@ func (gallery *Gallery) handlePasswordSignIn(writer http.ResponseWriter, request
 	redirect(writer, returnTo)
 }
 
+// failedSignIn logs a sign-in that failed through no fault of the client, at
+// most once a minute and with no address to block.
+func (gallery *Gallery) failedSignIn(line string) {
+	gallery.guesses.Report(gallery.errorLogger, "unavailable", line)
+}
+
 // refusedSignIn counts a sign-in that a stranger can make fail, and logs it
 // with the address at most once a minute.
 func (gallery *Gallery) refusedSignIn(request *http.Request, line string) {

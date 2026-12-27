@@ -30,6 +30,8 @@ type fakeAnswer struct {
 	tokenStatus  int
 	tokenBody    string
 	identityBody string
+	// identityStatus is 200 when 0.
+	identityStatus int
 }
 
 type fakeSeen struct {
@@ -163,6 +165,9 @@ func (fake *fakeProvider) serveIdentity(writer http.ResponseWriter, request *htt
 		form:          fake.seen["facebook"].form,
 		authorization: request.Header.Get("Authorization"),
 		query:         request.URL.Query(),
+	}
+	if status := fake.answers["facebook"].identityStatus; status != 0 {
+		writer.WriteHeader(status)
 	}
 	_, _ = writer.Write([]byte(fake.answers["facebook"].identityBody))
 }
@@ -634,6 +639,42 @@ func TestAnIssuerThatIsDownLeavesTheOtherSignInsAlone(t *testing.T) {
 	rig.gallery.config.Server.Auth.OIDC.Issuer = rig.fake.server.URL + "/oidc"
 	if recorder := rig.start("oidc", url.Values{}, nil); recorder.Code != http.StatusSeeOther {
 		t.Errorf("the issuer is back: status %d, want a redirect", recorder.Code)
+	}
+}
+
+// fail2ban blocks the address of a line with "Block client": an outage of the
+// provider must not block the family.
+func TestOnlyARefusalAsksToBlockTheClient(t *testing.T) {
+	for name, test := range map[string]struct {
+		provider string
+		answer   fakeAnswer
+		block    bool
+	}{
+		"the provider refuses the code": {"google", fakeAnswer{tokenStatus: http.StatusBadRequest}, true},
+		"the provider fails":            {"google", fakeAnswer{tokenStatus: http.StatusBadGateway}, false},
+		"the identity answer fails": {"facebook",
+			fakeAnswer{tokenStatus: http.StatusOK, identityStatus: http.StatusServiceUnavailable}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rig := newOAuthRig(t, rootUsers)
+			rig.fake.answer(test.provider, test.answer)
+			var logs lockedBuffer
+			rig.gallery.errorLogger.SetOutput(&logs)
+			rig.signIn(test.provider, "")
+			got := logs.String()
+			if got == "" || strings.Contains(got, "Block client") != test.block {
+				t.Fatalf("log = %q, want Block client = %t", got, test.block)
+			}
+		})
+	}
+	rig := newOAuthRig(t, rootUsers)
+	rig.gallery.config.Server.Auth.OIDC.Issuer = "https://127.0.0.1:1"
+	var logs lockedBuffer
+	rig.gallery.errorLogger.SetOutput(&logs)
+	rig.start("oidc", url.Values{}, nil)
+	rig.start("oidc", url.Values{}, nil)
+	if got := logs.String(); strings.Count(got, "\n") != 1 || strings.Contains(got, "Block client") {
+		t.Fatalf("an issuer that is down logs %q", got)
 	}
 }
 
