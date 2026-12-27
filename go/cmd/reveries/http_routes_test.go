@@ -31,7 +31,6 @@ type httpTestGallery struct {
 	routes  http.Handler
 	storage string
 	source  string
-	webapp  string
 	outside string
 }
 
@@ -64,7 +63,10 @@ func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
 		t.Fatal(err)
 	}
 	asset := strings.Repeat("const reveries = true;\n", 100)
-	if err := os.WriteFile(filepath.Join(webapp, "assets", "app.js"), []byte(asset), 0o600); err != nil {
+	// The web app is read at load, so its files are all here before it.
+	writeFiles(t, webapp, map[string]string{"assets/app.js": asset, "assets/index-AbC123xy.js": "asset",
+		"favicon.ico": "asset", "manifest.webmanifest": "{}"})
+	if err := os.Symlink(filepath.Join(outside, "secret.js"), filepath.Join(webapp, "escape.js")); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
@@ -105,7 +107,7 @@ func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
 	}
 	return httpTestGallery{
 		routes: gallery.routes(), storage: storage, source: source,
-		webapp: webapp, outside: outside,
+		outside: outside,
 	}
 }
 
@@ -148,11 +150,6 @@ func httpCall(
 
 func TestHashedAssetsAreImmutable(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "")
-	for _, name := range []string{"assets/index-AbC123xy.js", "favicon.ico"} {
-		if err := os.WriteFile(filepath.Join(gallery.webapp, name), []byte("asset"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	server := startHTTPTestGallery(t, gallery)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		for _, test := range []struct {
@@ -182,9 +179,6 @@ func TestHashedAssetsAreImmutable(t *testing.T) {
 
 func TestManifestHasItsMediaType(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "")
-	if err := os.WriteFile(filepath.Join(gallery.webapp, "manifest.webmanifest"), []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	server := startHTTPTestGallery(t, gallery)
 	status, header, _ := httpCall(t, server.Client(), http.MethodGet, server.URL+"/manifest.webmanifest", "", nil)
 	if status != http.StatusOK || header.Get("Content-Type") != "application/manifest+json" {
@@ -299,12 +293,6 @@ func TestHTTPRejectsTraversalSymlinksMethodsAndUnknownAPIs(t *testing.T) {
 	if err := os.Symlink(
 		filepath.Join(gallery.outside, "secret.js"),
 		filepath.Join(gallery.storage, "escape.txt"),
-	); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(
-		filepath.Join(gallery.outside, "secret.js"),
-		filepath.Join(gallery.webapp, "escape.js"),
 	); err != nil {
 		t.Fatal(err)
 	}
