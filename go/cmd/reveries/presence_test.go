@@ -192,6 +192,41 @@ func TestPluginServicesAreAskedOnlyWhileSomebodyIsThere(t *testing.T) {
 	}
 }
 
+// Every wrong password is counted for fail2ban: the form's and the ones past the
+// guess limit too.
+func TestEveryWrongPasswordIsLoggedAndCounted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gallery := newGallery(t, usersSettings(t, "- {username: alice, password: secret}\n")+
+			"  publicUrl: https://photos.example\n")
+		var logs lockedBuffer
+		gallery.errorLogger.SetOutput(&logs)
+		routes := gallery.routes()
+		for range 8 {
+			form := httptest.NewRequest(http.MethodPost, "/auth/sign-in",
+				strings.NewReader("username=alice&password=wrong"))
+			form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			form.RemoteAddr = "203.0.113.5:1234"
+			routes.ServeHTTP(httptest.NewRecorder(), form)
+			basic := httptest.NewRequest(http.MethodGet, "/api/events.json", nil)
+			basic.RemoteAddr = "203.0.113.6:1234"
+			basic.SetBasicAuth("alice", "wrong")
+			routes.ServeHTTP(httptest.NewRecorder(), basic)
+		}
+		time.Sleep(61 * time.Second)
+		synctest.Wait()
+		got := logs.String()
+		for _, address := range []string{"203.0.113.5", "203.0.113.6"} {
+			line := `invalid credentials for user "alice". Block client with ip "` + address + `"`
+			if strings.Count(got, line) != 2 {
+				t.Errorf("log = %q", got)
+			}
+		}
+		if strings.Count(got, "(7 more in the last minute)") != 2 {
+			t.Errorf("not every refusal is counted: %q", got)
+		}
+	})
+}
+
 // A service that was away unseen leaves an import incomplete: its next answer
 // asks for one import, and a service that keeps failing asks for no more.
 func TestAnIncompleteImportAsksForOneMore(t *testing.T) {

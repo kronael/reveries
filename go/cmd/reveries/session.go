@@ -203,6 +203,7 @@ func (gallery *Gallery) handlePasswordSignIn(writer http.ResponseWriter, request
 	}
 	gallery.usersMutex.Unlock()
 	if status != http.StatusOK {
+		gallery.refusedSignIn(request, fmt.Sprintf("invalid credentials for user %q", username))
 		message := "Incorrect username or password."
 		if status == http.StatusTooManyRequests {
 			message = "Too many attempts. Try again in 15 minutes."

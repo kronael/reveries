@@ -293,6 +293,7 @@ func (auth *Auth) Allow(
 	clientIP := ClientIP(request.RemoteAddr, forwardedFor, auth.trusted)
 	switch auth.CheckPassword(username, secret, clientIP) {
 	case http.StatusTooManyRequests:
+		auth.reportInvalid(username, clientIP)
 		http.Error(writer, "Too Many Requests", http.StatusTooManyRequests)
 		return nil, false
 	case http.StatusOK:
@@ -302,16 +303,19 @@ func (auth *Auth) Allow(
 		return admitted(request, ""), true
 	}
 	if username != "" {
-		auth.guesses.Report(auth.errorLogger, clientIP, fmt.Sprintf(
-			"invalid credentials for user %q. Block client with ip %q. "+
-				"Request authentication",
-			username, clientIP,
-		))
+		auth.reportInvalid(username, clientIP)
 	}
 
 	writer.Header().Set("WWW-Authenticate", authRealm)
 	refusal.ServeHTTP(writer, request)
 	return nil, false
+}
+
+func (auth *Auth) reportInvalid(username, clientIP string) {
+	auth.guesses.Report(auth.errorLogger, clientIP, fmt.Sprintf(
+		"invalid credentials for user %q. Block client with ip %q. Request authentication",
+		username, clientIP,
+	))
 }
 
 // CheckPassword checks credentials against the shared per-client guess limit.
