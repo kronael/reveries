@@ -3,9 +3,11 @@ package server
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
 // OpenRegularFileInRoot rejects paths that escape root.
@@ -35,19 +37,31 @@ func ServeOpenFile(
 	handle *os.File,
 	info os.FileInfo,
 ) {
+	ServeContent(writer, request, info.Name(), info.ModTime(), info.Size(), handle)
+}
+
+// ServeContent sends content with range and HEAD support.
+func ServeContent(
+	writer http.ResponseWriter,
+	request *http.Request,
+	name string,
+	modified time.Time,
+	size int64,
+	content io.ReadSeeker,
+) {
 	recorder := &rangeResponse{ResponseWriter: writer}
 	if header := request.Header.Get("Range"); header != "" {
 		if !isByteRangeSpec(header) {
 			request = request.Clone(request.Context())
 			request.Header.Del("Range")
 		} else if isZeroSuffixRange(header) {
-			recorder.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", info.Size()))
+			recorder.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", size))
 			recorder.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
 			return
 		}
 	}
 
-	http.ServeContent(recorder, request, info.Name(), info.ModTime(), handle)
+	http.ServeContent(recorder, request, name, modified, content)
 }
 
 func isByteRangeSpec(header string) bool {

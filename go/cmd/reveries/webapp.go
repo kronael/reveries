@@ -1,16 +1,58 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
-	"io"
+	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/server"
 )
+
+// asset is one file of the web app.
+type asset struct {
+	data     []byte
+	modified time.Time
+}
+
+// loadAssets reads the web app into memory, so that a stranger's request
+// reaches no disk. It is a few MB, and a new build comes with a restart.
+func loadAssets(dir string) (map[string]asset, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("webapp index not found in %s: %w", dir, err)
+	}
+	// Only reads went through it.
+	defer root.Close() //nolint:errcheck
+	assets := map[string]asset{}
+	err = fs.WalkDir(root.FS(), ".", func(name string, row fs.DirEntry, err error) error {
+		if err != nil || row.IsDir() {
+			return err
+		}
+		// A link that leads outside is not part of the web app.
+		info, err := root.Stat(name)
+		if err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		data, err := root.ReadFile(name)
+		assets[name] = asset{data: data, modified: info.ModTime()}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the webapp in %s: %w", dir, err)
+	}
+	if _, found := assets["index.html"]; !found {
+		return nil, fmt.Errorf("webapp index not found in %s", dir)
+	}
+	return assets, nil
+}
 
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -19,10 +61,8 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 				next.ServeHTTP(writer, request)
 				return
 			}
-			handle, info, err := gallery.assetFile(request.URL.Path)
-			if err == nil {
-				// Response completion makes a close error unactionable.
-				defer handle.Close() //nolint:errcheck
+			name := strings.TrimPrefix(request.URL.Path, "/")
+			if file, found := gallery.assets[name]; found {
 				writer.Header().Set("Cache-Control", "public, max-age=3600")
 				if strings.HasPrefix(request.URL.Path, "/assets/") {
 					writer.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
@@ -30,7 +70,8 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 				if strings.HasSuffix(request.URL.Path, ".webmanifest") {
 					writer.Header().Set("Content-Type", "application/manifest+json")
 				}
-				server.ServeOpenFile(writer, request, handle, info)
+				server.ServeContent(writer, request, path.Base(name), file.modified,
+					int64(len(file.data)), bytes.NewReader(file.data))
 				return
 			}
 			if filepath.Ext(request.URL.Path) != "" && !strings.HasPrefix(request.URL.Path, "/search/") {
@@ -42,30 +83,8 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 	})
 }
 
-func (gallery *Gallery) assetFile(requestPath string) (*os.File, os.FileInfo, error) {
-	if server.IsIndex(requestPath) || reservedHTTPPath(requestPath) {
-		return nil, nil, os.ErrNotExist
-	}
-	return server.OpenRegularFileInRoot(
-		gallery.WebappDir, strings.TrimPrefix(requestPath, "/"),
-	)
-}
-
 func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.Request) {
-	handle, _, err := server.OpenRegularFileInRoot(gallery.WebappDir, "index.html")
-	if err != nil {
-		writeError(writer, http.StatusNotFound,
-			"Failed to read index.html. Please see server logs for details")
-		return
-	}
-	// The read result owns the response; a close error cannot change it.
-	defer handle.Close() //nolint:errcheck
-	html, err := io.ReadAll(handle)
-	if err != nil {
-		writeError(writer, http.StatusNotFound,
-			"Failed to read index.html. Please see server logs for details")
-		return
-	}
+	html := gallery.assets["index.html"].data
 
 	var share sharedPage
 	bootstrap := searchPage{Items: []searchItem{}, Limit: 200}
@@ -78,6 +97,7 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		}
 	} else {
 		id := server.ViewID(request.URL.EscapedPath())
+		var err error
 		share, err = gallery.sharePage(request, gallery.withTrash(request, generation, id).entries)
 		if err != nil {
 			gallery.errorf("Failed to query the shared entry: %s", server.ErrorChain(err))

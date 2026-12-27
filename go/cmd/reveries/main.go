@@ -7,7 +7,6 @@ import (
 	"log"
 	"net"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,7 +46,7 @@ type Gallery struct {
 	DatabaseFile string
 	EventsFile   string
 	StorageDir   string
-	WebappDir    string
+	assets       map[string]asset
 	Address      string
 
 	config      *galleryConfig
@@ -103,15 +102,9 @@ func loadConfiguredGallery(
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(filepath.Join(webappDir, "index.html")); err != nil {
-		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
-	}
-	indexFile, _, err := server.OpenRegularFileInRoot(webappDir, "index.html")
+	assets, err := loadAssets(webappDir)
 	if err != nil {
-		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
-	}
-	if err := indexFile.Close(); err != nil {
-		return nil, fmt.Errorf("close webapp index in %s: %w", webappDir, err)
+		return nil, err
 	}
 
 	logger := log.New(os.Stdout, "[reveries] ", 0)
@@ -130,7 +123,7 @@ func loadConfiguredGallery(
 		DatabaseFile: databaseFile,
 		EventsFile:   eventsFile,
 		StorageDir:   storageDir,
-		WebappDir:    webappDir,
+		assets:       assets,
 		Address: net.JoinHostPort(
 			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
 		),

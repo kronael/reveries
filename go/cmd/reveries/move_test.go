@@ -344,6 +344,8 @@ func newFilingServer(t *testing.T) filingServer {
 		t.Fatal(err)
 	}
 	launch.WatchOptions.Delay, launch.WatchOptions.MaxDelay = time.Hour, 0
+	// The page state is read from a page that has a place for it.
+	gallery.assets["index.html"] = asset{data: []byte(indexPage)}
 	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
 	result := make(chan error, 1)
 	ctx := t.Context()
@@ -458,7 +460,6 @@ func TestAMovedPhotoKeepsEverythingAndTrashHidesIt(t *testing.T) {
 	if day, want := entry(filingAdmin)["deletedAfter"], time.Now().AddDate(0, 0, 180).Format(time.DateOnly); day != want {
 		t.Errorf("deletedAfter = %v, want %s", day, want)
 	}
-	writeFiles(t, server.gallery.WebappDir, map[string]string{"index.html": indexPage})
 	for user, told := range map[string]bool{filingAdmin: true, filingMember: false} {
 		if _, body := server.call(user, http.MethodGet, "/photos", ""); strings.Contains(body, `"trashDays":180`) != told {
 			t.Errorf("%s is told how long Trash keeps a photo: %v", user, !told)

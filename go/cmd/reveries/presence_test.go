@@ -283,3 +283,20 @@ func TestFaceGroupsAreBuiltFromTheEventsInMemory(t *testing.T) {
 		t.Fatalf("cards = %v", counts)
 	}
 }
+
+// A stranger gets the web app and reaches no disk for it.
+func TestTheWebAppIsServedFromMemory(t *testing.T) {
+	gallery := newGallery(t, "server: {}\n")
+	for _, name := range []string{"index.html", "favicon.ico"} {
+		if err := os.Remove(filepath.Join(os.Getenv("REVERIES_WEBAPP_DIR"), name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, want := range map[string]string{"/favicon.ico": "icon", "/": `<script id="gallery"`} {
+		response := httptest.NewRecorder()
+		gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), want) {
+			t.Errorf("%s = %d %q", path, response.Code, response.Body)
+		}
+	}
+}
