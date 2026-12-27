@@ -179,9 +179,11 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 		if err != nil {
 			return result, fmt.Errorf("index %s: %w", source.Directory, err)
 		}
-		result.Indexed += len(updated.Journal.Data.Adds) + len(updated.Journal.Data.Changes) + len(updated.Journal.Data.Removes)
 		result.hasMore = result.hasMore || updated.LimitExceeded
-		updatedIndices = append(updatedIndices, source.IndexFile)
+		if changed := updated.Journal; changed != nil {
+			result.Indexed += len(changed.Data.Adds) + len(changed.Data.Changes) + len(changed.Data.Removes)
+			updatedIndices = append(updatedIndices, source.IndexFile)
+		}
 		if updated.Kept {
 			result.kept = append(result.kept, source.Directory)
 		}
@@ -208,9 +210,9 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 		return result, fmt.Errorf("database: %w", err)
 	}
 	result.Entries, result.Changed = built.Entries, built.Changed
-	for _, source := range options.Sources {
-		if _, err := galleryindex.ApplyJournal(source.IndexFile, journal, false, false); err != nil {
-			return result, fmt.Errorf("commit index %s: %w", source.IndexFile, err)
+	for _, indexFile := range updatedIndices {
+		if _, err := galleryindex.ApplyJournal(indexFile, journal, false, false); err != nil {
+			return result, fmt.Errorf("commit index %s: %w", indexFile, err)
 		}
 	}
 	for _, failure := range extracted.Failures {

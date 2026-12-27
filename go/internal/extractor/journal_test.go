@@ -81,7 +81,11 @@ func TestJournalExtractionSelectsFreshAddChangeRenameDeleteAndNoopArtifacts(
 				t.Fatal(err)
 			}
 			if updated.Journal == nil {
-				t.Fatal("journal is nil")
+				// Nothing changed, so there is no journal and nothing to extract.
+				if test.fresh || test.mutate != nil {
+					t.Fatal("journal is nil")
+				}
+				return
 			}
 			selected := append(
 				append([]galleryindex.Entry{}, updated.Journal.Data.Adds...),

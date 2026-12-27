@@ -98,8 +98,8 @@ func TestSymlinkedSourceRootIndexesItsTargetFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(second.Journal.Data.Adds) + len(second.Journal.Data.Removes); n != 0 {
-		t.Fatalf("unchanged symlinked root reports %d adds/removes on the second update", n)
+	if second.Journal != nil {
+		t.Fatalf("unchanged symlinked root reports changes on the second update: %+v", second.Journal.Data)
 	}
 }
 
@@ -213,16 +213,8 @@ func TestInvalidUTF8FilenameIsStableAcrossUpdates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := func(entries []Entry) []string {
-		result := []string{}
-		for _, entry := range entries {
-			result = append(result, entry.Filename)
-		}
-		return result
-	}
-	if n := len(second.Journal.Data.Adds) + len(second.Journal.Data.Removes); n != 0 {
-		t.Fatalf("unchanged tree reports %d adds/removes on the second update: adds=%q removes=%q",
-			n, names(second.Journal.Data.Adds), names(second.Journal.Data.Removes))
+	if second.Journal != nil {
+		t.Fatalf("unchanged tree reports changes on the second update: %+v", second.Journal.Data)
 	}
 }
 

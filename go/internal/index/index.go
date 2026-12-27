@@ -164,7 +164,12 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		}
 		changes = checksumChanges(current.Data, entries, changes)
 	}
+	unchanged := exists && current.Base == base && emptyChanges(changes)
 	if options.Journal != "" {
+		// Nothing to apply: no journal is written and Result.Journal stays nil.
+		if unchanged {
+			return Result{Index: current, LimitExceeded: exceeded, Kept: kept}, nil
+		}
 		changes, err = addAffectedSidecars(entries, changes)
 		if err != nil {
 			return Result{}, err
@@ -184,7 +189,7 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		}
 		return Result{Index: current, Journal: &journal, LimitExceeded: exceeded, Kept: kept}, nil
 	}
-	if exists && current.Base == base && emptyChanges(changes) {
+	if unchanged {
 		return Result{Index: current, LimitExceeded: exceeded, Kept: kept}, nil
 	}
 	result := File{Type: Type, Created: common.ISOTime(now(options)), Base: base, Data: entries}
