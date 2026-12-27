@@ -203,6 +203,11 @@ describe('responsive screens', () => {
     await findTile('photo-0')
     expect(document.querySelector('.page-title')!.textContent).toBe('Anna · 2 photos')
     expect(document.querySelector('.page-title button')!.getAttribute('title')).toBe('Rename')
+    // The count follows a short name at once, and the name keeps a finger's target.
+    const name = document.querySelector('.name-person .title-text')!.getBoundingClientRect()
+    expect(document.querySelector('.count-separator')!.parentElement!.getBoundingClientRect().left - name.right)
+      .toBeLessThanOrEqual(1)
+    expect(document.querySelector('.name-person')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
   })
 
   /** Touch screens hide the Shortcuts button; keyboards and remotes keep it. */
