@@ -125,15 +125,15 @@ func (watcher *watcher) turn(ctx context.Context, asked, arrived bool) error {
 	if !asked && !still && !retry && !watcher.folders.Due(watcher.looked, arrived) {
 		return nil
 	}
-	print, changed, err := watcher.scan()
+	found, changed, err := watcher.scan()
 	if err != nil {
 		return watcher.lose(err)
 	}
-	if print == watcher.observed && !asked && !retry {
+	if found == watcher.observed && !asked && !retry {
 		watcher.since = time.Time{}
 		return nil
 	}
-	if print != watcher.observed && !asked {
+	if found != watcher.observed && !asked {
 		// New files are no retry of the old ones.
 		watcher.wait = 0
 		if watcher.since.IsZero() {
@@ -144,7 +144,7 @@ func (watcher *watcher) turn(ctx context.Context, asked, arrived bool) error {
 			return nil
 		}
 	}
-	watcher.observed = print
+	watcher.observed = found
 	return watcher.run(ctx)
 }
 
