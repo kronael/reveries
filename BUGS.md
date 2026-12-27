@@ -1,5 +1,18 @@
 ## Open
 
+### RV265 — Without source watching one unreadable file restarts the server for good (2026-12-27)
+
+With `server.watchSources: false` a failed import ends the server
+(`runSourceLifecycle` in `go/cmd/reveries/serve.go`). The restart policy of the
+compose file starts it again and the start imports again, so one unreadable
+photo or a killed tool keeps the disks reading with no user. With watching on,
+the default, the import is tried again after 10 seconds and then twice as long
+each time.
+
+- **Severity:** medium
+- **Status:** open: keeping the server up changes what a failed import does
+  in this mode.
+
 ### RV263 — A photo taken near midnight can open the list of the neighbouring day (2026-12-26)
 
 The web shows a photo's time in the zone of the browser
@@ -110,6 +123,21 @@ Every photo keeps its entry, its embedding and its face vectors in memory as
   8,000 photos.
 - **Fix:** Keep the vectors as 8-bit numbers in one flat file that can be made
   again from the database, about 79 MB for 100,000 photos, and read it in blocks.
+
+### RV264 — Each import reads every unchanged photo's results again (2026-12-27)
+
+One new or moved file rebuilds the database from everything. For every photo
+`database.Build` lists the storage folder and reads every JSON artifact
+(`go/internal/database/build.go`, `mapEntry`), and then reads and compares the
+whole `database.db`. The pass for missing results reads `faces.json` or stats
+the other results of every photo (`lacksRemoteArtifact` in
+`go/internal/extractor/pipeline.go`). So one photo wakes the storage disk for
+the whole library. Building only what changed needs its own way to see a result
+a plugin added late, about 60 lines or more.
+
+- **Severity:** low
+- **Status:** accepted: imports happen only for a signed-in person. Pay it when
+  an import is slow.
 
 ### RV167 — Image and build provenance gaps (2026-10-12)
 
