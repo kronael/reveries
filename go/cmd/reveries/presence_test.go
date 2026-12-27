@@ -41,6 +41,8 @@ func TestOnlyASignedInPersonCounts(t *testing.T) {
 		{name: "wrong password", path: "/api/events.json", user: "alice", password: "wrong"},
 		{name: "event stream", path: "/api/events/stream", user: "alice", password: "secret"},
 		{name: "account", path: "/api/events.json", user: "alice", password: "secret", person: true},
+		// A scrolled list counts with each preview the browser does not have yet.
+		{name: "preview", path: "/files/aa/bb/cc-image-preview-320.jpg", user: "alice", password: "secret", person: true},
 	} {
 		t.Run(request.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)

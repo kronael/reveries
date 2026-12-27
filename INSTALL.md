@@ -107,8 +107,10 @@ without accounts wakes for every request. Health checks, public photo links and
 a tab left open wake nothing; such a tab counts only when it fetches a list
 again because the gallery or an account changed. The server notices new files by
 inotify and reads them at the next visit; on a network drive, at the first visit
-of a day. Mount the photo and data disks with `noatime`, so that reading a
-folder writes nothing. Keep Docker's own data and logs off any disk that should sleep. One
+of a day. Scrolling counts as a visit only for previews that the browser does
+not have yet, so a page left open may show new photos only after the next click.
+Mount the photo and data disks with `noatime`, so that reading a folder writes
+nothing. Keep Docker's own data and logs off any disk that should sleep. One
 watch is needed per photo folder: if the log names
 `fs.inotify.max_user_watches`, raise it on the host.
 
