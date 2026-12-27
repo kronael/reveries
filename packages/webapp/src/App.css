@@ -350,7 +350,6 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   border: 0; border-radius: 0; background: none; text-align: center; scroll-snap-align: none; }
 .people-grid .group-card small { margin: 0; line-height: 1.3; }
 .people-grid .group-card:is([aria-pressed="true"]) .group-cover { outline: 4px solid var(--accent); outline-offset: -4px; }
-.people > button { display: block; margin: var(--space-3) auto; }
 .people-grid + .site-footer, .people .site-footer { scroll-snap-align: none; }
 @media (min-width: 768px) {
   .people-grid { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: var(--space-4) var(--space-3); }

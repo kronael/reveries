@@ -218,15 +218,14 @@ describe('basic browse', () => {
         categories: [{key: 'people', title: 'People', count: 60, query: ''}]})
       const all = [{key: 'object:person', kind: 'object', title: 'Photos with people', count: 70,
         query: '(object:person)', covers: []}, ...Array.from({length: 60}, (_, index) => person(index))]
-      const offset = Number(params.get('offset'))
-      return HttpResponse.json({offset, total: all.length, groups: all.slice(offset, offset + 48)})
+      return HttpResponse.json({offset: 0, total: all.length, groups: all})
     }))
     renderGallery('/browse/people')
     const cards = await screen.findAllByRole('link', {name: /person|Anna/})
     expect(requests.filter(params => params.get('browse') === 'people').map(params => params.get('section'))).toEqual(['all'])
     expect(document.querySelector('.group-rail')).toBeNull()
     const grid = [...document.querySelectorAll<HTMLElement>('.people-grid .group-card')]
-    expect(grid).toHaveLength(47)
+    expect(grid).toHaveLength(60)
     expect(grid.filter(card => card.offsetTop === grid[0].offsetTop)).toHaveLength(3)
     const [unnamed, anna] = grid
     const face = unnamed.querySelector('img')!
@@ -242,26 +241,21 @@ describe('basic browse', () => {
     expect(cards.length).toBeGreaterThan(3)
     await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowDown}')
     expect(document.activeElement).toBe(grid[4])
-    await userEvent.click(screen.getByRole('button', {name: 'Next people'}))
-    await screen.findByRole('button', {name: 'Previous people'})
-    await waitFor(() => expect(document.querySelectorAll('.people-grid .group-card')).toHaveLength(13))
+    expect(screen.queryByRole('button', {name: /^(Next|Previous) people$/})).toBeNull()
   })
 
-  /** Back from a person returns to the same People page, at the same place and card. */
+  /** Back from a person returns to the same place and card. */
   it('returns from a person to the card and the scroll position', async () => {
     await page.viewport(390, 844)
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({
         categories: [{key: 'people', title: 'People', count: 60, query: ''}]})
-      const offset = Number(params.get('offset'))
-      return HttpResponse.json({offset, total: 100, groups: Array.from({length: 48}, (_, index) => ({
-        key: `face:p${offset + index}.0`, kind: 'person', title: 'Unnamed person', count: 3,
-        query: `(face:p${offset + index}.0)`, covers: [], face: `p${offset + index}.0`}))})
+      return HttpResponse.json({offset: 0, total: 100, groups: Array.from({length: 100}, (_, index) => ({
+        key: `face:p${index}.0`, kind: 'person', title: 'Unnamed person', count: 3,
+        query: `(face:p${index}.0)`, covers: [], face: `p${index}.0`}))})
     }))
     renderGallery('/browse/people')
-    await userEvent.click(await screen.findByRole('button', {name: 'Next people'}))
-    await screen.findByRole('button', {name: 'Previous people'})
     const card = await waitFor(() => {
       const found = document.querySelector<HTMLElement>('[data-group="face:p75.0"]')
       expect(found).toBeTruthy()

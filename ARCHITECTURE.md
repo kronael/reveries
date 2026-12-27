@@ -944,7 +944,9 @@ every member. The author can undo after members leave if the remaining ones
 are visible. Share and anonymous sessions cannot merge. Event downloads omit
 merges and the event stream signals a reload.
 
-People is one list over all years, `browse=people&section=all`. A merge is
+People is one list over all years, `browse=people&section=all`, with every
+card in one answer whatever the `limit`: 500 people make 273 KB, built in 37 ms
+for 20,000 photos on a 24-thread Ryzen AI 9 HX PRO 370. A merge is
 undone on the merged person's page; People itself has an undo row only for a
 merge that no card shows, such as one whose photos have all left. Photos with
 people opens its `object:person` matches.

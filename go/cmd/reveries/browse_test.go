@@ -1039,3 +1039,19 @@ func TestAFilteredPhotoGivesNoPoints(t *testing.T) {
 		t.Fatalf("two photos filtered: cards = %v", got)
 	}
 }
+
+func TestPeopleComeAllAtOnce(t *testing.T) {
+	var raw []json.RawMessage
+	for person := range 60 {
+		for photo := range 3 {
+			face := peopleFace(peopleModel, float64(10*person), 0.2, 0.2)
+			raw = append(raw, peopleEntry(t, 1+3*person+photo, face).Raw)
+		}
+	}
+	var page browsePage
+	searchResponse(t, stateTestGallery(t, raw),
+		"/api/suggest.json?browse=people&section=all&limit=48", &page)
+	if len(page.Groups) != 60 || page.Total != 60 {
+		t.Fatalf("people = %d of %d", len(page.Groups), page.Total)
+	}
+}

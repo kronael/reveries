@@ -91,7 +91,7 @@ To move an existing gallery to this version, follow the
   lose their card. The next import brings this to an existing gallery without
   detecting faces again. Until it ends, People shows the named people only.
 - People is one grid of faces over all years, three in a row on a phone,
-  instead of rows per year. The server cuts small face pictures, about 10 KB
+  instead of rows per year, everyone on one page. The server cuts small face pictures, about 10 KB
   each, so the page loads far less.
 - Every page but Home and the categories begins its bar with Back, then Home:
   also the map, Similar and Plugins. A phone keeps Home in its bottom tabs. A

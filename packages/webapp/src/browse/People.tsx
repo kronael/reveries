@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { href } from '../history'
 import { useAppContext } from '../AppContext'
 import type { BrowseGroup } from '../api/models'
@@ -13,33 +13,28 @@ import { useBrowse } from './useBrowse'
 /** Everyone in one grid of faces, over all years, in the server's order. */
 export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
   const {position, go, finishRestore} = useAppContext()
-  const [offset, setOffset] = useState(position?.sectionOffset || 0)
-  const {data, error, retry} = useBrowse('people', 'all', offset)
+  const {data, error, retry} = useBrowse('people', 'all')
   const ref = useRef<HTMLDivElement>(null)
-  const shown = useRef<number | null>(null)
+  const restored = useRef(false)
   const groups = data?.groups ?? []
   const withPeople = groups.find(group => group.kind !== 'person')
   const people = groups.filter(group => group.kind === 'person')
   const selected = merge.canMerge ? merge.selected : undefined
 
   useLayoutEffect(() => {
-    if (!data || shown.current === data.offset) return
+    if (!data || restored.current) return
+    restored.current = true
+    if (!position) return
     const node = ref.current!
-    if (shown.current !== null) {
-      node.scrollTo(0, 0)
-      node.querySelector<HTMLElement>('.people-grid > *')?.focus({preventScroll: true})
-    } else if (position) {
-      node.scrollTop = position.scroll.sections ?? 0
-      node.querySelector<HTMLElement>(`[data-group="${CSS.escape(position.focus)}"]`)?.focus({preventScroll: true})
-      finishRestore()
-    }
-    shown.current = data.offset
+    node.scrollTop = position.scroll.sections ?? 0
+    node.querySelector<HTMLElement>(`[data-group="${CSS.escape(position.focus)}"]`)?.focus({preventScroll: true})
+    finishRestore()
   }, [data])
 
   const open = (group: BrowseGroup) => ({'data-group': group.key, href: href(photosPath(group.query)),
     onClick: (event: React.MouseEvent) => { event.preventDefault(); go(photosPath(group.query)) }})
 
-  return <div ref={ref} className="year-sections people" data-position="sections" data-offset={offset}>
+  return <div ref={ref} className="year-sections people" data-position="sections">
     <div className="people-bar">
       {withPeople && !selected &&
         <a {...open(withPeople)}>{withPeople.title} <small>{withPeople.count.toLocaleString()}</small></a>}
@@ -49,7 +44,6 @@ export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
     </div>
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
-    {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous people</button>}
     <div className="people-grid" aria-busy={!data && !error}>
       {!data && !error && Array.from({length: 12}, (_, index) => <span key={index} className="group-cover face" />)}
       {people.map(person => {
@@ -71,7 +65,6 @@ export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
     {data && !data.total && <p>No photos in this category</p>}
     {!!data?.total && !people.length &&
       <p>A person gets a card here with a clear face in three photos, or with a name.</p>}
-    {data && (data.offset + groups.length < data.total
-      ? <button onClick={() => setOffset(offset + 48)}>Next people</button> : <SiteFooter />)}
+    {data && <SiteFooter />}
   </div>
 }

@@ -332,6 +332,10 @@ func setBrowseGroupPage(page *browsePage, params url.Values,
 	for _, row := range groupRows {
 		rows = append(rows, row.browseRow)
 	}
+	// People is one grid: every card comes at once, and its pictures load lazily.
+	if page.Category == "people" {
+		page.Limit = max(1, len(rows))
+	}
 	start, end, err := browseWindow(page, params, rows)
 	if err != nil {
 		return err
