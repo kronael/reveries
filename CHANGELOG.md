@@ -10,8 +10,8 @@ To move an existing gallery to this version, follow the
 - Stories groups trips, event folders and months into rows, oldest first.
   Open a picture, follow the story and choose a related one at the end.
   Stories also works on search results.
-- TV remotes can navigate rows and the category strip with arrows.
-  Escape goes back.
+- TV remotes can navigate rows, the category strip and the photos of a list,
+  such as a person's, with arrows. Escape goes back.
 - Home starts with On this day: photos from today's date in earlier years.
   Similar groups matches by album or moment. Near-identical shots share one
   tile.

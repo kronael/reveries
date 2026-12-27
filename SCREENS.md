@@ -95,7 +95,8 @@ visible. See [visual design](DESIGN.md) for motion and device limits.
 Press `?` for this screen's [shortcuts](packages/webapp/src/keys.ts). A fine pointer also gives you a
 Shortcuts button. On Home, `/` opens Search. The first arrow key focuses
 the first visible picture. Left and Right move along a row or the strip.
-Up and Down reach other rows, paging buttons and the strip. Enter opens.
+Up and Down reach other rows, paging buttons and the strip, in a photo list
+the rows of photos. Enter opens.
 A new page starts at its first row. Tab follows the visual order.
 
 Text fields and native video controls keep their own keys. Gallery shortcuts

@@ -8,7 +8,7 @@ export type Row = {keys: string[], label: string, screen: Screen, when?: (app: A
 export const canPlay = (app: App) => !app.selectMode && !app.route.category &&
   !['map', 'play', 'plugin-status'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
 const canMove = (app: App) => app.page.total > 1 || !!app.page.story
-const hasRows = (app: App) => !app.menu && !!document.querySelector('.year-sections') &&
+const hasRows = (app: App) => !app.menu && !!document.querySelector('.year-sections, .photo-row') &&
   !document.activeElement?.closest('.panel, .inline-search')
 const step = (event: KeyboardEvent) => event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
 
@@ -40,7 +40,8 @@ function focusCard(card: HTMLElement) {
 }
 
 const card = '.group-card:is(a, button:enabled)'
-const stop = `.categories button, .people-bar :is(a, button), ${card}`
+const tile = '.photo-row [data-photo] > button:first-child'
+const stop = `.categories button, .people-bar :is(a, button), ${card}, ${tile}`
 
 // A row has no pictures until it is in view; the focus stays where it was while they load.
 function enterLine(lines: Element[], index: number, by: number, left: number, from: Element) {
@@ -68,13 +69,13 @@ function moveRow(line: Element, from: Element, by: number) { // the people grid:
 function moveCard(key: string) {
   const from = document.activeElement!
   const lines = [...document.querySelectorAll(
-    '.categories, .year-sections > :is(section, button, .people-bar, .people-grid)')]
+    '.categories, .year-sections > :is(section, button, .people-bar, .people-grid), .photo-row')]
   const line = lines.findIndex(line => line.contains(from))
   const by = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1
   if (line < 0 || from.matches('section')) {
-    const shown = [...document.querySelectorAll<HTMLElement>(`.year-sections ${card}`)].find(card => {
+    const shown = [...document.querySelectorAll<HTMLElement>(`.year-sections ${card}, ${tile}`)].find(card => {
       const box = card.getBoundingClientRect()
-      return box.left >= 0 && box.top >= card.closest('.year-sections')!.getBoundingClientRect().top
+      return box.left >= 0 && box.top >= card.closest('.year-sections, .stream-scroll')!.getBoundingClientRect().top
     })
     if (shown) focusCard(shown)
   } else if (key === 'ArrowLeft' || key === 'ArrowRight') {

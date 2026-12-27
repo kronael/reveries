@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { rows } from './keys'
 import { item, searchPage } from './test/fixtures'
-import { findTile, menuAction, renderGallery } from './test/gallery'
+import { findTile, renderGallery } from './test/gallery'
 import { worker } from './test/server'
 
 const url = () => screen.getByLabelText('Current URL').textContent
@@ -31,7 +31,7 @@ const ready = {any: () => findTile('one'), list: () => findTile('one'),
 const common = ['Close', 'Show or hide shortcuts', 'Play slideshow']
 const labels = {
   home: [...common, 'Search', 'Move between pictures'],
-  list: ['Close, then back', ...common.slice(1)],
+  list: ['Close, then back', ...common.slice(1), 'Move between pictures'],
   viewer: ['Close, then back to the photo, then back', 'Show or hide shortcuts', 'Play slideshow',
     'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift', 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',
     'First photo', 'Last photo', 'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls'],
@@ -342,4 +342,23 @@ describe('menu focus', () => {
     for (let i = 0; i < 20 && screen.queryByRole('group', {name: 'Settings'}); i++) await userEvent.tab()
     expect(screen.queryByRole('group', {name: 'Settings'})).toBeNull()
   })
+})
+
+it('walks a person\'s photos with the arrows and opens one, as a TV remote does', async () => {
+  window.__homeGallery = {searchQuery: 'tag:"person/Anna"', searchPage:
+    searchPage(Array.from({length: 40}, (_, index) => item({id: `photo-${index}`})))}
+  renderGallery(`/photos?${new URLSearchParams({q: 'tag:"person/Anna"'})}`)
+  await findTile('photo-0')
+  const focused = () => document.activeElement!.closest<HTMLElement>('[data-photo]')?.dataset.photo
+  await userEvent.keyboard('{ArrowDown}')
+  await waitFor(() => expect(focused()).toBe('photo-0'))
+  await userEvent.keyboard('{ArrowRight}')
+  expect(focused()).toBe('photo-1')
+  const left = document.activeElement!.getBoundingClientRect().left
+  await userEvent.keyboard('{ArrowDown}')
+  await waitFor(() => expect(Number(focused()!.split('-')[1])).toBeGreaterThan(1))
+  expect(Math.abs(document.activeElement!.getBoundingClientRect().left - left)).toBeLessThan(150)
+  const chosen = focused()
+  await userEvent.keyboard('{Enter}')
+  await waitFor(() => expect(url()).toContain(`/view/${chosen}`))
 })
