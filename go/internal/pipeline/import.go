@@ -37,6 +37,8 @@ type ImportOptions struct {
 	Extractor    extractor.PipelineOptions
 	Now          func() time.Time
 	Logf         func(string, ...any)
+	// Published is called after a batch that changed the database.
+	Published func()
 }
 
 // ImportResult summarizes an import across all completed batches.
@@ -93,6 +95,7 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		if err != nil {
 			return batch.ImportResult, err
 		}
+		options.publish(batch)
 		result.Indexed += batch.Indexed
 		result.Extracted += batch.Extracted
 		result.Entries = batch.Entries
@@ -118,12 +121,19 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		if missing.Processed == failures {
 			// A photo that failed may still have got some of its fields.
 			batch, err := importBatch(ctx, options)
+			options.publish(batch)
 			result.Entries, result.Changed = batch.Entries, result.Changed || batch.Changed
 			result.Unreadable = append(result.Unreadable, batch.Unreadable...)
 			return result, err
 		}
 		result.Extracted += missing.Processed - failures
 		failed += failures
+	}
+}
+
+func (options ImportOptions) publish(batch importBatchResult) {
+	if batch.Changed && options.Published != nil {
+		options.Published()
 	}
 }
 

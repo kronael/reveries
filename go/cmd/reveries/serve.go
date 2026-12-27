@@ -186,6 +186,15 @@ func (gallery *Gallery) requestImport() {
 	}
 }
 
+// publishImport has the database of this process's own import loaded at once,
+// with or without anybody there.
+func (gallery *Gallery) publishImport() {
+	select {
+	case gallery.published <- struct{}{}:
+	default:
+	}
+}
+
 func runSourceLifecycle(
 	ctx context.Context,
 	gallery *Gallery,
@@ -196,6 +205,7 @@ func runSourceLifecycle(
 	}
 	options := launch.Options
 	options.Logf = gallery.logf
+	options.Published = gallery.publishImport
 	report := func(result gallerypipeline.ImportResult, runErr error) error {
 		if runErr != nil {
 			return runErr

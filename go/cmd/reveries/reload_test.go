@@ -27,6 +27,7 @@ func TestDatabaseWatcherLoadsChangesBeforeStartup(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		done := gallery.watch(ctx)
+		visit(t, gallery)
 		defer func() {
 			cancel()
 			synctest.Wait()
@@ -52,6 +53,7 @@ func TestAnAcceptedEventDoesNotReloadTheDatabase(t *testing.T) {
 		})
 		ctx, cancel := context.WithCancel(t.Context())
 		done := gallery.watch(ctx)
+		visit(t, gallery)
 		defer func() {
 			cancel()
 			synctest.Wait()

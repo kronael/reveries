@@ -74,32 +74,34 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 		return err
 	}
 	watcher.observed = observed
+	arrivals := watch.Presence.Arrivals()
 	if watch.ImportOnStart {
 		if err := watcher.run(ctx); err != nil {
 			return err
 		}
 	}
-	arrivals := watch.Presence.Arrivals()
 	ticker := time.NewTicker(watch.PollInterval)
 	defer ticker.Stop()
-	absent := false
 	for {
-		asked := false
+		asked, arrived := false, false
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-watch.Again:
 			asked = true
 		case <-arrivals:
+			arrived = true
 		case <-ticker.C:
 		}
-		here := watch.Presence.Here()
-		if !here && !asked {
-			absent = true
+		if !asked && !watch.Presence.Here() {
 			continue
 		}
-		arrived := absent && here
-		absent = absent && !here
+		// The ticker may run before the arrival is taken.
+		select {
+		case <-arrivals:
+			arrived = true
+		default:
+		}
 		if err := watcher.turn(ctx, asked, arrived); err != nil {
 			return err
 		}

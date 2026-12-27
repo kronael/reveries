@@ -203,3 +203,67 @@ func TestTheGalleryTrashGetsNoWatch(t *testing.T) {
 		}
 	}
 }
+
+// What another command writes into database.db and events.db shows at the next
+// visit, and no look at them happens without one.
+func TestAnotherCommandsChangesShowAtTheNextVisit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		photo := func(name string) []json.RawMessage {
+			return []json.RawMessage{json.RawMessage(`{"id":"` + stateEntryID +
+				`","type":"image","name":"` + name + `","files":[]}`)}
+		}
+		gallery := stateTestGallery(t, photo("first"))
+		ctx, cancel := context.WithCancel(t.Context())
+		done := gallery.watch(ctx)
+		defer func() {
+			cancel()
+			<-done
+		}()
+		served := func() any {
+			synctest.Wait()
+			return databaseResponse(t, gallery, "")[0]["name"]
+		}
+		visit(t, gallery)
+		time.Sleep(time.Hour)
+		mustReplaceDatabase(t, gallery.DatabaseFile, photo("second"))
+		time.Sleep(72 * time.Hour)
+		if name := served(); name != "first" {
+			t.Fatalf("loaded %v with nobody there", name)
+		}
+		visit(t, gallery)
+		if name := served(); name != "second" {
+			t.Fatalf("after a visit = %v", name)
+		}
+		// The server's own import shows with nobody there.
+		time.Sleep(time.Hour)
+		mustReplaceDatabase(t, gallery.DatabaseFile, photo("third"))
+		gallery.publishImport()
+		if name := served(); name != "third" {
+			t.Fatalf("after an import = %v", name)
+		}
+	})
+}
+
+// A database that comes where no folder was is found at the next visit.
+func TestADatabaseInAFolderThatComesLaterIsFound(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gallery := stateTestGallery(t, []json.RawMessage{})
+		gallery.DatabaseFile = filepath.Join(t.TempDir(), "later", "database.db")
+		ctx, cancel := context.WithCancel(t.Context())
+		done := gallery.watch(ctx)
+		defer func() {
+			cancel()
+			<-done
+		}()
+		writeFiles(t, filepath.Dir(gallery.DatabaseFile), map[string]string{"other": "x"})
+		mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{
+			json.RawMessage(`{"id":"` + stateEntryID + `","type":"image","files":[]}`),
+		})
+		visit(t, gallery)
+		time.Sleep(reloadInterval)
+		synctest.Wait()
+		if entries := databaseResponse(t, gallery, ""); len(entries) != 1 {
+			t.Fatalf("entries = %v", entries)
+		}
+	})
+}

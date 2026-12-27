@@ -70,6 +70,7 @@ type Gallery struct {
 	guesses  *server.Guesses
 
 	importAgain chan struct{}
+	published   chan struct{}
 	presence    *presence.Presence
 
 	faces         faceMemory
@@ -148,6 +149,7 @@ func loadConfiguredGallery(
 		passkeys:    passkeys,
 		guesses:     server.NewGuesses(),
 		importAgain: make(chan struct{}, 1),
+		published:   make(chan struct{}, 1),
 		presence:    presence.New(idleAfter),
 	}
 	gallery.accessState, err = gallery.newAccess(snapshot.Users)

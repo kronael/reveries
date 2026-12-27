@@ -56,20 +56,23 @@ func (folders *Folders) Reset() {
 	folders.fd = fd
 }
 
-// Add watches one folder, not the folders in it. A folder that is gone or may
-// not be read is left out: the walk that reads it reports that.
-func (folders *Folders) Add(folder string) {
+// Add watches one folder, not the folders in it, and says whether it does. A
+// folder that is gone or may not be read is left out without a word: the walk
+// that reads it reports that.
+func (folders *Folders) Add(folder string) bool {
 	if folders.fd < 0 {
 		folders.unwatched = true
-		return
+		return false
 	}
 	watch, err := unix.InotifyAddWatch(folders.fd, folder, changes)
 	switch {
 	case err == nil:
 		folders.folders[int32(watch)] = folder
+		return true
 	case !errors.Is(err, unix.ENOENT) && !errors.Is(err, unix.EACCES):
 		folders.miss(folder, err)
 	}
+	return false
 }
 
 func (folders *Folders) miss(folder string, err error) {

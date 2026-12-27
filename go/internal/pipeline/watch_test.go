@@ -366,6 +366,25 @@ func TestEveryFolderThatIsReadHasOneWatch(t *testing.T) {
 	}
 }
 
+// The gallery shows each batch of its own import, with or without anybody there.
+func TestAnImportTellsWhatItPublished(t *testing.T) {
+	published := make(chan struct{}, 10)
+	watched := startWatching(t, t.TempDir(), func(options *ImportOptions, _ *WatchOptions) {
+		options.Published = func() { published <- struct{}{} }
+	})
+	watched.write("a.jpg")
+	before := len(published)
+	watched.expect(1)
+	if len(published) != before+1 {
+		t.Fatalf("published %d times", len(published)-before)
+	}
+	watched.write("note.txt")
+	watched.expect(1)
+	if len(published) != before+1 {
+		t.Fatal("an import that changed nothing was published")
+	}
+}
+
 func TestTheWaitBetweenTriesStopsAtADay(t *testing.T) {
 	wait := time.Duration(0)
 	waits := []time.Duration{}

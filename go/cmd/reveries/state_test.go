@@ -306,6 +306,7 @@ func TestDatabaseWatcherKeepsLastGoodGenerationAndRecovers(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		done := gallery.watch(ctx)
+		visit(t, gallery)
 		synctest.Wait()
 		external := events.Event{
 			Type: "userAction", ID: "event-2", TargetIDs: []string{stateEntryID},
