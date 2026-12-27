@@ -189,7 +189,7 @@ func TestNamingLatency(t *testing.T) {
 	}
 	gallery := stateTestGallery(t, raw)
 	for len(gallery.faces.waiting) > 0 {
-		if err := gallery.groupWaitingFaces(); err != nil {
+		if _, err := gallery.groupWaitingFaces(); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -85,24 +85,25 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		generation.trash.baseEntries, generation.allGroups, generation.journeys)
 }
 
-func (gallery *Gallery) groupWaitingFaces() error {
+// groupWaitingFaces groups one batch and says whether faces still wait.
+func (gallery *Gallery) groupWaitingFaces() (bool, error) {
 	gallery.refreshMutex.Lock()
 	defer gallery.refreshMutex.Unlock()
 	generation := gallery.snapshot()
 	if len(gallery.faces.waiting) == 0 || generation == nil {
-		return nil
+		return false, nil
 	}
 	// The events are the ones in memory: the data watch loads what others write.
 	if err := gallery.projectLocked(generation.header, generation.baseEntries,
 		generation.placedEntries, generation.trash.baseEntries,
 		gallery.faces.groupWaiting(), generation.journeys,
 		generation.events, generation.eventsVersion); err != nil {
-		return err
+		return true, err
 	}
 	if len(gallery.faces.waiting) == 0 {
 		gallery.publishGeneration()
 	}
-	return nil
+	return len(gallery.faces.waiting) > 0, nil
 }
 
 // projectFileLocked projects what events.db holds now.

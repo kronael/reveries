@@ -64,7 +64,7 @@ func (gallery *Gallery) emptyTrashLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-arrivals:
-		case <-ticker.C:
+		case <-gallery.presence.While(ticker.C):
 		}
 		if gallery.presence.Here() && time.Since(emptied) >= 24*time.Hour {
 			emptied = time.Now()

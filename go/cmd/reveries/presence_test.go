@@ -388,7 +388,7 @@ func TestFaceGroupsAreBuiltFromTheEventsInMemory(t *testing.T) {
 		peoplePhotos(t, 1, 0.1, make([]float64, 2*maxNewFaces+1)...))
 	mustReplaceBytes(t, gallery.EventsFile, []byte("not an events file"))
 	for len(gallery.faces.waiting) > 0 {
-		if err := gallery.groupWaitingFaces(); err != nil {
+		if _, err := gallery.groupWaitingFaces(); err != nil {
 			t.Fatal(err)
 		}
 	}

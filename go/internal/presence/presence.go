@@ -48,6 +48,15 @@ func (presence *Presence) here() bool {
 	return !presence.last.IsZero() && time.Since(presence.last) < presence.idle
 }
 
+// While is tick while somebody is there and nil, which never delivers, with
+// nobody there: a loop then waits for an arrival.
+func (presence *Presence) While(tick <-chan time.Time) <-chan time.Time {
+	if presence.Here() {
+		return tick
+	}
+	return nil
+}
+
 // Arrivals returns a new channel that gets a value when somebody comes after
 // nobody was there. Each waiting loop takes its own.
 func (presence *Presence) Arrivals() <-chan struct{} {

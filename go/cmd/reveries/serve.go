@@ -170,7 +170,7 @@ func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Se
 			asked = false
 			continue
 		case <-arrivals:
-		case <-time.After(pluginRetryInterval):
+		case <-gallery.presence.While(time.After(pluginRetryInterval)):
 		}
 		if !gallery.presence.Here() {
 			continue

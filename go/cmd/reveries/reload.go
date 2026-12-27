@@ -55,7 +55,12 @@ func (gallery *Gallery) watch(ctx context.Context) <-chan struct{} {
 func (data *dataWatch) run(ctx context.Context, arrivals <-chan struct{}) {
 	ticker := time.NewTicker(reloadInterval)
 	defer ticker.Stop()
+	waiting := true
 	for {
+		tick := ticker.C
+		if !waiting {
+			tick = data.gallery.presence.While(tick)
+		}
 		published, arrived := false, false
 		select {
 		case <-ctx.Done():
@@ -64,19 +69,14 @@ func (data *dataWatch) run(ctx context.Context, arrivals <-chan struct{}) {
 			published = true
 		case <-arrivals:
 			arrived = true
-		case <-ticker.C:
+		case <-tick:
 		}
-		here := data.gallery.presence.Here()
-		// The ticker may run before the arrival is taken.
-		select {
-		case <-arrivals:
-			arrived = true
-		default:
-		}
-		if published || here && (data.folders.Read(data.concerns) || data.folders.Due(data.looked, arrived)) {
+		if published || data.gallery.presence.Here() &&
+			(data.folders.Read(data.concerns) || data.folders.Due(data.looked, arrived)) {
 			data.look()
 		}
-		if err := data.gallery.groupWaitingFaces(); err != nil {
+		var err error
+		if waiting, err = data.gallery.groupWaitingFaces(); err != nil {
 			data.gallery.errorf("Face grouping failed: %s", err)
 		}
 	}

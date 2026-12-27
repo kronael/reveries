@@ -44,3 +44,16 @@ func TestNoPresenceMeansAlwaysThere(t *testing.T) {
 		t.Fatal("a nil presence is not always there")
 	}
 }
+
+// A loop that waits for While(tick) sleeps while nobody is there.
+func TestNothingTicksWithNobodyThere(t *testing.T) {
+	presence := New(time.Minute)
+	tick := make(chan time.Time)
+	if presence.While(tick) != nil {
+		t.Fatal("a tick with nobody there")
+	}
+	presence.Seen()
+	if presence.While(tick) == nil {
+		t.Fatal("no tick with somebody there")
+	}
+}

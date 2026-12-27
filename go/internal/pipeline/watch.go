@@ -87,6 +87,7 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	defer ticker.Stop()
 	for {
 		asked, arrived := false, false
+		tick := watch.Presence.While(ticker.C)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -94,16 +95,10 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 			asked = true
 		case <-arrivals:
 			arrived = true
-		case <-ticker.C:
+		case <-tick:
 		}
 		if !asked && !watch.Presence.Here() {
 			continue
-		}
-		// The ticker may run before the arrival is taken.
-		select {
-		case <-arrivals:
-			arrived = true
-		default:
 		}
 		if err := watcher.turn(ctx, asked, arrived); err != nil {
 			return err

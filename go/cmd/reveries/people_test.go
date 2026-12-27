@@ -715,7 +715,7 @@ func TestAFailedReloadLeavesNoGroupsOfUnknownPhotos(t *testing.T) {
 	if err := os.Remove(gallery.EventsFile); err != nil {
 		t.Fatal(err)
 	}
-	if err := gallery.groupWaitingFaces(); err != nil {
+	if _, err := gallery.groupWaitingFaces(); err != nil {
 		t.Fatal(err)
 	}
 	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3}) {
