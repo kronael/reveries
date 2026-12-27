@@ -116,7 +116,8 @@ focused rows in place as pages leave memory. If the item disappears, the
 saved position stands in. History holds no pages or images.
 
 Scrolling, closing a panel, editing a draft and choosing Home on Home add
-no history. Reload keeps the URL and loses drafts and positions. Back from
+no history. Reload, and a phone that dropped the tab, keep the URL, the
+positions and the draft of the tab. Back from
 a direct viewer or slideshow link opens its list, from a slideshow of all
 photos, Home. Back from a directly opened group opens its category: People for
 a person, Albums for a folder or tag, Trips, Places, Stories, and Home for a

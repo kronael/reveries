@@ -14,6 +14,9 @@ export interface Location {
 
 const base = new URL(document.baseURI).pathname.replace(/\/$/, '')
 const listeners = new Set<() => void>()
+const newKey = () => Math.random().toString(36).slice(2, 10)
+// A page opened by its address gets a key too: a saved position belongs to one history entry.
+if (!window.history.state?.key) window.history.replaceState({key: newKey()}, '')
 let current = read()
 
 function read(): Location {
@@ -44,7 +47,7 @@ export function href(path: string) {
 
 export function navigate(to: string | -1, {replace = false, state}: {replace?: boolean, state?: NavigationState} = {}) {
   if (to === -1) return window.history.back()
-  const entry = {key: Math.random().toString(36).slice(2, 10), state}
+  const entry = {key: newKey(), state}
   if (replace) window.history.replaceState(entry, '', href(to))
   else window.history.pushState(entry, '', href(to))
   update()

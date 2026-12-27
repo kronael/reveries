@@ -1,9 +1,11 @@
 /** Routed components submit server queries and keep selection and tag writes in memory. */
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { worker } from './test/server'
+import { AppContextProvider } from './AppContext'
+import { AppRoutes } from './AppRoutes'
 import { item, searchPage, suggested } from './test/fixtures'
 import { findTile, renderGallery, menuAction, tile } from './test/gallery'
 import type { TagEvent } from './api/models'
@@ -895,4 +897,21 @@ describe('long tags', () => {
     expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
     await page.viewport(1000, 700)
   })
+})
+
+/** A reload builds the app anew; only the tab's storage and history entry are left. */
+it('keeps the place in a list over a reload', async () => {
+  window.__homeGallery = {searchQuery: '', searchPage:
+    searchPage(Array.from({length: 200}, (_, index) => item({id: `photo-${index}`})))}
+  worker.use(http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)))
+  const view = renderGallery('/photos')
+  await findTile('photo-0')
+  const stream = () => document.querySelector<HTMLElement>('.stream-scroll')!
+  stream().scrollTop = 1200
+  await waitFor(() => expect(tile('photo-0')).toBeNull())
+  const top = stream().scrollTop
+  act(() => { window.dispatchEvent(new Event('pagehide')) })
+  view.unmount()
+  render(<AppContextProvider><AppRoutes /></AppContextProvider>)
+  await waitFor(() => expect(Math.abs(stream().scrollTop - top)).toBeLessThanOrEqual(1))
 })

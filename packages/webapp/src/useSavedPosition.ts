@@ -108,7 +108,9 @@ export function useSavedPosition(
   readDraft: () => SearchDraft,
   restoreDraft: (draft: SearchDraft) => void,
 ) {
-  const positions = useRef(new Map<string, Position>())
+  // A reload, or a phone that dropped the tab, finds the positions of this tab again.
+  const [kept] = useState(() => new Map<string, Position>(JSON.parse(sessionStorage.getItem('positions') || '[]')))
+  const positions = useRef(kept)
   const position = positions.current.get(location.key)
   const lastViewed = useRef('')
   const restored = useRef('')
@@ -183,6 +185,15 @@ export function useSavedPosition(
     document.addEventListener('scroll', record, true)
     return () => document.removeEventListener('scroll', record, true)
   }, [location.key])
+
+  useEffect(() => {
+    const keep = () => {
+      recordPosition.current()
+      sessionStorage.setItem('positions', JSON.stringify([...positions.current]))
+    }
+    window.addEventListener('pagehide', keep)
+    return () => window.removeEventListener('pagehide', keep)
+  }, [])
 
   useEffect(() => {
     const clear = () => {

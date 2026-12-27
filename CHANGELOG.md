@@ -105,6 +105,7 @@ To move an existing gallery to this version, follow the
   Names given before repair themselves.
 - An empty People page says what it takes to get a card, and a named person
   without a found face shows a photo instead of a grey square.
+- A reload keeps your place in a list and in People.
 - Merging says 1 of 2 and Merge, and Undo merge is on the merged person's
   page.
 - A person's link works from any face of that person, and says so when they
