@@ -793,8 +793,7 @@ func TestAdminShareLinkKeepsTheServerPrefix(t *testing.T) {
 func TestAdminManagesGalleryInvites(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers)
 	before := string(readBytes(t, rig.file))
-	expires := time.Now().UTC().Add(time.Hour).Format(inviteExpiryLayout)
-	create := url.Values{"expires": {expires}, "maxUses": {"2"}, "admin": {"1"},
+	create := url.Values{"days": {"7"}, "maxUses": {"2"}, "admin": {"1"},
 		"filter": {"id:e268dbb03b"}}
 	for _, test := range []struct {
 		login  string
@@ -804,10 +803,10 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 	}{
 		{"bob:bobpw", "maxUses", "2", http.StatusForbidden},
 		{"root:rootpw", "maxUses", "0", http.StatusBadRequest},
-		{"root:rootpw", "expires", "2000-01-01T10:00", http.StatusBadRequest},
+		{"root:rootpw", "days", "0", http.StatusBadRequest},
 		{"root:rootpw", "filter", "unserved:tag", http.StatusBadRequest},
 	} {
-		form := url.Values{"expires": {expires}, "maxUses": {"2"}, "filter": {"id:e268dbb03b"}}
+		form := url.Values{"days": {"7"}, "maxUses": {"2"}, "filter": {"id:e268dbb03b"}}
 		form.Set(test.name, test.value)
 		response := postAs(test.login, "/admin/invites", form).serve(rig.routes)
 		if response.Code != test.status || string(readBytes(t, rig.file)) != before {
@@ -854,9 +853,8 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 
 func TestAdminNamesAnInviteLink(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers)
-	expires := time.Now().UTC().Add(time.Hour).Format(inviteExpiryLayout)
 	create := func(name string) *httptest.ResponseRecorder {
-		form := url.Values{"expires": {expires}, "maxUses": {"1"}, "name": {name}}
+		form := url.Values{"days": {"7"}, "maxUses": {"1"}, "name": {name}}
 		return postAs("root:rootpw", "/admin/invites", form).serve(rig.routes)
 	}
 	if response := create("summer-2026"); response.Code != http.StatusSeeOther {
@@ -893,9 +891,9 @@ func TestAdminNamesAnInviteLink(t *testing.T) {
 
 func TestAdminEmailsAnInvite(t *testing.T) {
 	rig := newOAuthRig(t, usersWithInvite(rootUsers, "summer-2026",
-		time.Date(2999, 1, 2, 15, 4, 0, 0, time.UTC), 1))
+		time.Date(2049, 1, 2, 15, 4, 0, 0, time.UTC), 1))
 	page := html.UnescapeString(getPage(rig.routes, "/admin/invites/summer-2026", "root:rootpw"))
-	if !strings.Contains(page, "<dd>2 January 2999, 15:04 UTC</dd>") {
+	if !strings.Contains(page, "<dd>2 January 2049, 15:04 UTC</dd>") {
 		t.Error("the invite page writes its end another way than the message")
 	}
 	_, rest, _ := strings.Cut(page, `href="mailto:`)
@@ -912,7 +910,7 @@ func TestAdminEmailsAnInvite(t *testing.T) {
 	}
 	for _, want := range []string{
 		"\r\nhttps://h/reveries/join/summer-2026\r\n",
-		"sign in with Google or Facebook", "2 January 2999, 15:04 UTC",
+		"sign in with Google or Facebook", "2 January 2049, 15:04 UTC",
 	} {
 		if !strings.Contains(message.Get("body"), want) {
 			t.Errorf("the message lacks %q: %q", want, message.Get("body"))

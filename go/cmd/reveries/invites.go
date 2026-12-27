@@ -15,9 +15,8 @@ import (
 )
 
 const (
-	inviteExpiryLayout = "2006-01-02T15:04"
-	shownTimeLayout    = "2 January 2006, 15:04 UTC"
-	signInLinkLife     = 7 * 24 * time.Hour
+	shownTimeLayout = "2 January 2006, 15:04 UTC"
+	signInLinkLife  = 7 * 24 * time.Hour
 )
 
 var linkName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -119,10 +118,13 @@ func (gallery *Gallery) inviteEmail(invite inviteConfig) string {
 	if invite.User != "" {
 		subject, greeting = "Sign in to Reveries", "This link opens your Reveries account on a new device. It works once."
 	}
+	until := "The link has no end date."
+	if !isForEver(invite.Expires) {
+		until = "The link works until " + invite.Expires.UTC().Format(shownTimeLayout) + "."
+	}
 	body := fmt.Sprintf("%s\r\n\r\n"+
-		"Open this link and sign in with %s:\r\n%s\r\n\r\nThe link works until %s.\r\n",
-		greeting, strings.Join(labels, " or "), gallery.joinURL()+url.PathEscape(invite.Token),
-		invite.Expires.UTC().Format(shownTimeLayout))
+		"Open this link and sign in with %s:\r\n%s\r\n\r\n%s\r\n",
+		greeting, strings.Join(labels, " or "), gallery.joinURL()+url.PathEscape(invite.Token), until)
 	query := url.Values{"subject": {subject}, "body": {body}}
 	return "mailto:?" + strings.ReplaceAll(query.Encode(), "+", "%20")
 }

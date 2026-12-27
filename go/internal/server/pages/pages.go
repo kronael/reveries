@@ -112,7 +112,6 @@ type AdminData struct {
 	Groups          []AdminGroup
 	Invites         []AdminInvite
 	CanCreateInvite bool
-	InviteExpiry    string
 	JoinURL         string
 	Form            url.Values
 	View            string

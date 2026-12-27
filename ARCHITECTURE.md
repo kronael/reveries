@@ -565,8 +565,10 @@ Event writes say "A share link cannot change tags". The browser gets
 
 [Admin](go/cmd/reveries/admin.go) lists invites at `GET /admin/invites`.
 `GET /admin/create-invite` opens the form. `POST /admin/invites` needs passkeys
-or a sign-in provider to be set up, a future UTC `expires` and a positive
-integer `maxUses`. A blank `filter` leaves the account unrestricted by a
+or a sign-in provider to be set up, `days` (1 to 3,650, or `forever`) and a
+positive integer `maxUses`. The form offers 7 days, which is chosen, 30 days,
+1 year and For ever, and one use. For ever is written as a date a hundred years
+on. A blank `filter` leaves the account unrestricted by a
 personal filter. The optional `admin` flag grants user and invite management.
 Invalid input gives 400 without a write. Success opens
 `GET /admin/invites/{token}`.

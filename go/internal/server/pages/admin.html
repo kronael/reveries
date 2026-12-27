@@ -171,11 +171,22 @@
 {{if .CanCreateInvite}}
 <section class="box">
   <form method="post" action="{{.Base}}invites">
-    <label>Link name (optional)<input name="name" value="{{.Form.Get "name"}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, digits and single hyphens" placeholder="random" aria-describedby="invite-name-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="invite-name-help">Leave it empty for a random link. The name summer-2026 gives <code>{{.JoinURL}}summer-2026-</code> and eight random characters, so nobody can guess it.</p>
+    <label>Invite link <code>{{.JoinURL}}</code><input name="name" value="{{.Form.Get "name"}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, digits and single hyphens" placeholder="random" aria-describedby="invite-name-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note" id="invite-name-help">The last part is random. A name you type there gets letters after it, so nobody can guess it.</p>
+    <fieldset class="tiles">
+      <legend>Works for</legend>
+      {{$days := or (.Form.Get "days") "7"}}
+      <label><input type="radio" name="days" value="7"{{if eq $days "7"}} checked{{end}}>7 days</label>
+      <label><input type="radio" name="days" value="30"{{if eq $days "30"}} checked{{end}}>30 days</label>
+      <label><input type="radio" name="days" value="365"{{if eq $days "365"}} checked{{end}}>1 year</label>
+      <label><input type="radio" name="days" value="forever"{{if eq $days "forever"}} checked{{end}}>For ever</label>
+    </fieldset>
     <label>Photos invitees can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <label>Expires (UTC)<input type="datetime-local" name="expires" value="{{or (.Form.Get "expires") .InviteExpiry}}" required></label>
-    <label>Maximum uses<input type="number" name="maxUses" min="1" value="{{or (.Form.Get "maxUses") 1}}" required></label>
+    {{$uses := or (.Form.Get "maxUses") "1"}}
+    <details{{if ne $uses "1"}} open{{end}}>
+      <summary>For more than one person</summary>
+      <label>How many may join<input type="number" name="maxUses" min="1" value="{{$uses}}" required></label>
+    </details>
     <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
     <p class="note">Admins can manage all users and issue invites. Only admins see photos tagged hidden.</p>
     <button class="primary" type="submit">Create invite link</button>

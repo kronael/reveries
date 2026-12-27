@@ -120,7 +120,6 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 	now := time.Now().UTC()
 	data.CanCreateInvite = gallery.canJoin()
 	data.JoinURL = gallery.joinURL()
-	data.InviteExpiry = now.AddDate(0, 0, 7).Format(inviteExpiryLayout)
 	data.Invites = gallery.adminInvites(current.invites, now)
 	data.Links = gallery.adminPhotoLinks(request, current.links, now)
 	for _, user := range current.users {
@@ -160,7 +159,7 @@ func (gallery *Gallery) adminInvites(invites []inviteConfig, now time.Time) []pa
 		shown := pages.AdminInvite{
 			Token: invite.Token, Path: url.PathEscape(invite.Token),
 			Uses:    fmt.Sprintf("%d of %d used", invite.Used, invite.MaxUses),
-			Expires: invite.Expires.UTC().Format(shownTimeLayout),
+			Expires: shownEnd(invite.Expires),
 			Admin:   invite.Admin, Filter: "All photos",
 		}
 		if invite.Filter != nil && *invite.Filter != "" {

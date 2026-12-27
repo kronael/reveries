@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -372,5 +373,26 @@ links:
 	if err != nil || strings.Count(saved, "expires:") != 2 || len(snapshot.Links) != 2 ||
 		!isForEver(snapshot.Links[0].Expires) || snapshot.Links[1].Expires.Year() != 2000 {
 		t.Errorf("users file: %v %s", err, saved)
+	}
+}
+
+func TestAnInviteCanBeMadeForEver(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers)
+	form := url.Values{"days": {"forever"}, "maxUses": {"5"}}
+	created := postAs("root:rootpw", "/admin/invites", form).serve(rig.routes)
+	invites := rig.gallery.access().invites
+	if created.Code != http.StatusSeeOther || len(invites) != 1 || !isForEver(invites[0].Expires) || invites[0].MaxUses != 5 {
+		t.Fatalf("create: %d %+v", created.Code, invites)
+	}
+	page := html.UnescapeString(getPage(rig.routes, "/admin/invites/"+invites[0].Token, "root:rootpw"))
+	if !strings.Contains(page, "<dd>For ever</dd>") || !strings.Contains(page, "The%20link%20has%20no%20end%20date.") {
+		t.Errorf("page: %s", page)
+	}
+	// Nothing chosen is the short invite for one person.
+	form2 := getPage(rig.routes, "/admin/create-invite", "root:rootpw")
+	for _, want := range []string{`value="7" checked`, `name="maxUses" min="1" value="1"`, "https://h/reveries/join/"} {
+		if !strings.Contains(form2, want) {
+			t.Errorf("the form lacks %q", want)
+		}
 	}
 }

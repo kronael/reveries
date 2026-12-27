@@ -214,11 +214,11 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")
 		return
 	}
-	expires, timeErr := time.Parse(inviteExpiryLayout, request.PostFormValue("expires"))
+	expires, ok := linkEnd(request.PostFormValue("days"), time.Now().UTC().Truncate(time.Minute))
 	maxUses, countErr := strconv.Atoi(request.PostFormValue("maxUses"))
-	if timeErr != nil || !time.Now().Before(expires) || countErr != nil || maxUses < 1 {
+	if !ok || countErr != nil || maxUses < 1 {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
-			"Choose a future expiry in UTC and a positive number of uses.", "create-invite", "")
+			"Choose how long the invite works and a positive number of uses.", "create-invite", "")
 		return
 	}
 	if !gallery.canJoin() {

@@ -140,10 +140,12 @@ sessions](ARCHITECTURE.md#users-live-in-one-file-the-server-owns).
 Use Access to compare visible photos. Under Links you can open a shared
 photo or stop sharing it.
 
-**Invite a new member.** In Invites choose Create invite. Set access, expiry in
-UTC and the number of uses. An optional name such as `summer-2026` starts the
-link. Copy the full address, including its random ending, or choose Email this
-link. The message includes the sign-in options and expiry. The recipient enters
+**Invite a new member.** In Invites choose Create invite. The form shows the
+address of the invite. Its last part is random. You can type a name such as
+`summer-2026` there, and letters follow it. Choose 7 days, 30 days, 1 year or
+For ever, and set the access. The invite is for one person unless you open For
+more than one person. Copy the full address or choose Email this link. The
+message includes the sign-in options and the end. The recipient enters
 a name and creates a passkey or chooses a provider, then can set a display name
 and picture in Account. Check uses on the invite page. Revoke link stops further
 joins.
