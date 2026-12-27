@@ -1,5 +1,15 @@
 ## Open
 
+### RV271 — Move and Trash wait for every name and tag still being written (2026-12-27)
+
+`gallery.waitSidecars()` in `go/cmd/reveries/move.go` waits for the whole queue
+of sidecar files, not only for those of the photos that move. An unrelated photo
+sent to Trash right after a rename of 214 photos took 24.3 s. A proxy may give
+up first. Proposal: wait only while a chosen photo is still in the queue.
+
+- **Severity:** low
+- **Status:** open
+
 ### RV270 — Every tag, name or merge decodes again each photo that an event touches (2026-12-27)
 
 `ProjectEvents` in `go/internal/query/event_state.go` decodes and encodes every

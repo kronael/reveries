@@ -116,7 +116,9 @@ watch is needed per photo folder: if the log names
 
 ## Back up
 
-Stop the gallery with `docker compose stop reveries`. Copy the configuration,
+Stop the gallery with `docker compose stop reveries`. The gallery first finishes
+writing names and tags beside the photos. The example Compose file gives it five
+minutes; with plain `docker stop`, pass `-t 300`. Copy the configuration,
 users file, indexes, database, events and storage. In the example above, they are
 all in the data directory. Keep a separate copy of your originals.
 
