@@ -268,7 +268,7 @@ describe('gallery routes', () => {
       const title = () => screen.getByRole<HTMLButtonElement>('button', {name: name || 'Name this person'})
       await userEvent.click(title())
       await waitFor(() => expect(title().disabled).toBe(false))
-      expect(confirm).toHaveBeenCalledWith('There is already a Petr. Put both on one card? This cannot be undone.')
+      expect(confirm).toHaveBeenCalledWith('Petr is already here. Put both on one card? This cannot be undone.')
       expect(post).not.toHaveBeenCalled()
       await userEvent.click(title())
       await waitFor(() => expect(post).toHaveBeenCalledOnce())
