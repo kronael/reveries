@@ -75,7 +75,7 @@ func TestAnAcceptedEventDoesNotReloadTheDatabase(t *testing.T) {
 		for {
 			select {
 			case message := <-listener:
-				if string(message) == string(databaseReloadMessage) {
+				if string(message) == string(gallery.generationMessage("databaseReloaded")) {
 					t.Fatal("the server's own event append broadcast a database reload")
 				}
 			default:
@@ -132,7 +132,7 @@ func TestAcceptEventRefreshesStreamsAfterAForeignAppend(t *testing.T) {
 			if test.foreign {
 				select {
 				case message := <-listener:
-					if string(message) != `{"type":"server","action":"databaseReloaded"}` {
+					if string(message) != string(gallery.generationMessage("databaseReloaded")) {
 						t.Fatalf("second stream message = %s, want databaseReloaded", message)
 					}
 				default:

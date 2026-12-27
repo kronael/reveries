@@ -116,6 +116,8 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	state.Properties = append(state.Properties,
 		common.Property{Name: "searchPage", Value: bootstrap},
 		common.Property{Name: "searchQuery", Value: bootstrapQuery})
+	state.Properties = append(state.Properties,
+		common.Property{Name: "generation", Value: gallery.contentNumber()})
 	user, err := gallery.webappUser(request)
 	if err != nil {
 		gallery.errorf("Failed to read the user's picture: %s", server.ErrorChain(err))

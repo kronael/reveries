@@ -36,9 +36,11 @@ there for 10 minutes after a request by a named account, by session or Basic,
 album sessions included. Health checks, strangers, public photo links, static
 files and the event stream do not count. A gallery without accounts counts every
 request that passes the sign-in gate. An open tab fetches its list again when
-the gallery publishes a change, and that counts. Without a person the server does not read
-the sources, `database.db` or `events.db`, ask plugin services or delete old
-Trash. A new visit wakes these loops at once.
+the gallery publishes a change, and that counts. The page and the stream's
+greeting carry one number for the catalogue and accounts, taken from the clock,
+so a reconnect asks for nothing unless that number changed. Without a person
+the server does not read the sources, `database.db` or `events.db`, ask plugin
+services or delete old Trash. A new visit wakes these loops at once.
 
 Work already started runs to its end: the import at start, missing results and
 face groups. The page is served from memory, so a person who comes back sees the

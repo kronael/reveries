@@ -57,11 +57,12 @@ export async function pushEvent(event: TagEvent) {
 
 export function eventStream(refresh: () => void) {
   const source = new EventSource(toAbsoluteUrl('api/events/stream'))
+  let loaded = window.__homeGallery?.generation
   source.onmessage = message => {
-    const event = JSON.parse(message.data)
-    if (event.type === 'userAction' || event.action === 'databaseReloaded' ||
-      event.type === 'databaseReloaded')
-      refresh()
+    const {type, action, generation} = JSON.parse(message.data)
+    const reloaded = action === 'databaseReloaded' || type === 'databaseReloaded'
+    if (type === 'userAction' || reloaded && (!generation || generation !== loaded)) refresh()
+    loaded = generation || loaded
   }
   return () => source.close()
 }

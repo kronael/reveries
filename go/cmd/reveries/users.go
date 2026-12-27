@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/atomicfile"
 	gallerycli "github.com/kronael/reveries/go/internal/cli"
@@ -51,6 +52,7 @@ type access struct {
 	invites []inviteConfig
 	links   []photoLinkConfig
 	gated   bool
+	built   int64
 }
 
 type accessKey struct{}
@@ -77,6 +79,7 @@ func (gallery *Gallery) newAccess(users []userConfig) (*access, error) {
 		queries: queries,
 		users:   users,
 		gated:   auth != nil || config.publicFilter() != nil,
+		built:   time.Now().UnixMilli(),
 	}, nil
 }
 

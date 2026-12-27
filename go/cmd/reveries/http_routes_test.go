@@ -418,7 +418,7 @@ func TestHTTPEventStreamKeepsDefaultMessagesUncompressed(t *testing.T) {
 	}
 	reader := bufio.NewReader(response.Body)
 	var received strings.Builder
-	for !strings.Contains(received.String(), `data: {"type":"server","action":"databaseReloaded"}`) {
+	for !strings.Contains(received.String(), `data: {"type":"server","action":"databaseReloaded","generation":`) {
 		line, err := reader.ReadString('\n')
 		if err != nil {
 			t.Fatal(err)
@@ -428,7 +428,7 @@ func TestHTTPEventStreamKeepsDefaultMessagesUncompressed(t *testing.T) {
 	for _, expected := range []string{
 		"event: hello\ndata: {}\n\n",
 		`data: {"type":"pong"}`,
-		`data: {"type":"server","action":"databaseReloaded"}`,
+		`data: {"type":"server","action":"databaseReloaded","generation":`,
 	} {
 		if !strings.Contains(received.String(), expected) {
 			t.Fatalf("stream lacks %q: %s", expected, received.String())

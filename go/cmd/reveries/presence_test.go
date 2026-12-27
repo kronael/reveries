@@ -58,6 +58,41 @@ func TestOnlyASignedInPersonCounts(t *testing.T) {
 	}
 }
 
+// A tab that reconnects compares the number in the greeting with the one its
+// lists came from.
+func TestAPageAndItsStreamNameTheLoadedGeneration(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{json.RawMessage(`{"id":"` + stateEntryID +
+		`","type":"image","files":[]}`)})
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	gallery.assets = map[string]asset{"index.html": {data: []byte(indexPage)}}
+	named := func() string {
+		t.Helper()
+		page := httptest.NewRecorder()
+		gallery.handleWebapp(page, httptest.NewRequest(http.MethodGet, "/", nil))
+		number := fmt.Sprint(gallery.contentNumber())
+		if !strings.Contains(page.Body.String(), `"generation":`+number) ||
+			!strings.HasSuffix(string(gallery.generationMessage("databaseReloaded")), `"generation":`+number+"}") {
+			t.Fatalf("page and stream do not name %s: %s", number, page.Body)
+		}
+		return number
+	}
+	first := named()
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	second := named()
+	if second == first {
+		t.Fatal("new content has the old number")
+	}
+	time.Sleep(2 * time.Millisecond)
+	gallery.accessState, _ = gallery.newAccess(nil)
+	if named() == second {
+		t.Fatal("changed accounts have the old number")
+	}
+}
+
 func TestEveryRequestOfAGalleryWithoutAccountsCounts(t *testing.T) {
 	gallery := stateTestGallery(t, []json.RawMessage{})
 	visit(t, gallery)

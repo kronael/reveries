@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/events"
@@ -14,6 +15,9 @@ import (
 )
 
 type galleryGeneration struct {
+	// number tells an open tab whether its lists are of this generation. It
+	// starts from the clock, so a restart does not repeat one.
+	number        int64
 	header        *common.JSObject
 	baseEntries   []*query.Entry
 	placedEntries []*query.Entry
@@ -40,7 +44,7 @@ func (gallery *Gallery) reload() error {
 	if err := gallery.reloadDatabaseLocked(); err != nil {
 		return err
 	}
-	gallery.streams.publish(databaseReloadMessage)
+	gallery.publishGeneration()
 	return nil
 }
 
@@ -96,7 +100,7 @@ func (gallery *Gallery) groupWaitingFaces() error {
 		return err
 	}
 	if len(gallery.faces.waiting) == 0 {
-		gallery.streams.publish(databaseReloadMessage)
+		gallery.publishGeneration()
 	}
 	return nil
 }
@@ -138,6 +142,10 @@ func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, tra
 	generation.placedEntries = placed
 	generation.journeys = journeys
 	generation.trash = newGeneration(header, trash, trashed, source, nil, nil)
+	generation.number = time.Now().UnixMilli()
+	if previous := gallery.snapshot(); previous != nil {
+		generation.number = max(generation.number, previous.number+1)
+	}
 	gallery.stateMutex.Lock()
 	gallery.generation = generation
 	gallery.stateMutex.Unlock()
@@ -175,7 +183,7 @@ func (gallery *Gallery) appendEvent(event events.Event) (bool, error) {
 		eventCount++
 	}
 	if len(gallery.snapshot().events) > eventCount {
-		gallery.streams.publish(databaseReloadMessage)
+		gallery.publishGeneration()
 	}
 	return accepted, nil
 }

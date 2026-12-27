@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -231,7 +232,7 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 	if !writeStreamMessage(writer, []byte(`{"type":"pong"}`)) {
 		return
 	}
-	if !writeStreamMessage(writer, databaseReloadMessage) {
+	if !writeStreamMessage(writer, gallery.generationMessage("databaseReloaded")) {
 		return
 	}
 	flusher.Flush()
@@ -255,6 +256,12 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 				continue
 			}
 			if !writeStreamMessage(writer, message) {
+				return
+			}
+			// A tag makes a new generation. The tab, which refreshes for the tag,
+			// learns the number that goes with it.
+			if !bytes.HasPrefix(message, []byte(`{"type":"server"`)) &&
+				!writeStreamMessage(writer, gallery.generationMessage("generation")) {
 				return
 			}
 			flusher.Flush()
@@ -309,7 +316,26 @@ func (gallery *Gallery) streamVisible(request *http.Request, message []byte) (bo
 	return everyShown(shown, event.TargetIDs), nil
 }
 
-var databaseReloadMessage = []byte(`{"type":"server","action":"databaseReloaded"}`)
+func (gallery *Gallery) publishGeneration() {
+	gallery.streams.publish(gallery.generationMessage("databaseReloaded"))
+}
+
+func (gallery *Gallery) generationMessage(action string) []byte {
+	return fmt.Appendf(nil, `{"type":"server","action":%q,"generation":%d}`, action, gallery.contentNumber())
+}
+
+// contentNumber changes with what a list may show: the catalogue and the
+// accounts.
+func (gallery *Gallery) contentNumber() int64 {
+	var number int64
+	if current := gallery.access(); current != nil {
+		number = current.built
+	}
+	if generation := gallery.snapshot(); generation != nil {
+		number = max(number, generation.number)
+	}
+	return number
+}
 
 func writeStreamMessage(writer io.Writer, message []byte) bool {
 	_, err := fmt.Fprintf(writer, "data: %s\n\n", message)

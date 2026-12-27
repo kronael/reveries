@@ -635,6 +635,32 @@ describe('gallery routes', () => {
     expect(Source.instances[0].close).toHaveBeenCalledOnce()
   })
 
+  // A reconnect greets with the number of the loaded generation: an open tab must not wake the disks.
+  it('asks again only when the number of the generation changed', async () => {
+    let send = (_: object) => {}
+    vi.stubGlobal('EventSource', class {
+      onmessage: ((event: {data: string}) => void) | null = null
+      close() {}
+      constructor() { send = message => this.onmessage!({data: JSON.stringify(message)}) }
+    })
+    window.__homeGallery = {generation: 7, searchQuery: '', searchPage: searchPage([item({id: 'before'})])}
+    let requests = 0
+    worker.use(http.get('*/api/search.json', () => {
+      requests++
+      return HttpResponse.json(searchPage([item({id: 'after'})]))
+    }))
+    renderGallery('/photos?q=')
+    const reloaded = (generation: number) => act(() => send({type: 'server', action: 'databaseReloaded', generation}))
+    reloaded(7)
+    expect(requests).toBe(0)
+    reloaded(8)
+    await waitFor(() => expect(requests).toBe(1))
+    act(() => send({type: 'server', action: 'generation', generation: 9}))
+    reloaded(9)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(requests).toBe(1)
+  })
+
   it('shows only browsing cards in a share session', async () => {
     seed()
     window.__homeGallery!.shareSession = true

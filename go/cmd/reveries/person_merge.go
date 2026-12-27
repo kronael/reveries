@@ -352,6 +352,6 @@ func (gallery *Gallery) handlePersonMerge(w http.ResponseWriter, r *http.Request
 		writeError(w, 500, "Could not reload person merge")
 		return
 	}
-	gallery.streams.publish(databaseReloadMessage)
+	gallery.publishGeneration()
 	w.WriteHeader(http.StatusNoContent)
 }

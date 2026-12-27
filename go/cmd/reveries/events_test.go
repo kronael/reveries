@@ -216,7 +216,7 @@ func TestEventStreamUsesDefaultMessagesAndReconnectsToDurableState(t *testing.T)
 
 		want := "event: hello\ndata: {}\n\n" +
 			"data: {\"type\":\"pong\"}\n\n" +
-			"data: {\"type\":\"server\",\"action\":\"databaseReloaded\"}\n\n"
+			"data: " + string(gallery.generationMessage("databaseReloaded")) + "\n\n"
 		if body := response.body(); body != want || strings.Contains(body, "event: event") {
 			t.Fatalf("initial SSE wire = %q", body)
 		}
@@ -226,7 +226,8 @@ func TestEventStreamUsesDefaultMessagesAndReconnectsToDurableState(t *testing.T)
 		message := []byte(`{"type":"userAction","id":"event-2"}`)
 		gallery.streams.publish(message)
 		synctest.Wait()
-		want += "data: {\"type\":\"userAction\",\"id\":\"event-2\"}\n\n"
+		want += "data: {\"type\":\"userAction\",\"id\":\"event-2\"}\n\n" +
+			"data: " + string(gallery.generationMessage("generation")) + "\n\n"
 		if body := response.body(); body != want || strings.Contains(body, "event: event") {
 			t.Fatalf("event SSE wire = %q", body)
 		}
