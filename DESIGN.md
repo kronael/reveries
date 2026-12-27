@@ -79,8 +79,12 @@ Desktop panels are 400 px wide. Phone sheets span the width, start at
 half height and round the top corners by 16 px. The heading sticks to
 the top. Use the handle to expand the sheet or drag it down to close it.
 Focusing an input can expand the sheet. Primary actions use `--bg` on
-the accent. In Share, the device share and copy buttons span the panel
-above two columns of destinations.
+the accent. In Share, the address stands in a monospace face with its last
+part in a field, Copy link and the device share button span the panel and two
+columns of destinations follow the tiles.
+
+Tiles are one row of radio choices at least 48 px high, one always chosen with
+an `--accent` border and text. Share and the Create invite page use them.
 
 Desktop menus use full-width left-aligned rows at least 48 px high in
 `--ink`. Phone menus dim the page behind them. They fill the width with
