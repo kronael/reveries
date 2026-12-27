@@ -105,10 +105,12 @@ it('ends the same link elsewhere with a tap on a tile, in one row on the narrowe
   expect(requests).toEqual([`${random} days=30`, `${random} days=forever`])
 })
 
-it.each([[3, '7 days'], [23, '30 days'], [200, '1 year']])('chooses the tile that reaches an end %i days away', async (days, tile) => {
-  const {panel} = await openShare(address('summer-abcd2345', inDays(days)))
+it.each([[3, '7 days'], [23, '30 days'], [200, '1 year']])('chooses the tile that reaches an end %i days away, and a tap on it starts it again', async (days, tile) => {
+  const {panel, requests} = await openShare(address('summer-abcd2345', inDays(days)))
   await lastPart(panel)
   expect(chosen(panel)).toEqual([tile])
+  await userEvent.click(panel.getByText(tile))
+  await waitFor(() => expect(requests).toHaveLength(1))
 })
 
 it('renames the link where its last part stands, keeping the old address away from Copy', async () => {
@@ -117,10 +119,10 @@ it('renames the link where its last part stands, keeping the old address away fr
   const field = await lastPart(panel)
   expect(panel.getByText('Type a name of your own there: the old address stops working, and letters after the name keep strangers out.')).toBeTruthy()
   await userEvent.fill(field, 'Léto u řeky!')
-  // The tap that leaves the field must not send the address that is about to stop.
+  // The tap that leaves the field copies the new address, not the one that is about to stop.
   await userEvent.click(panel.getByRole('button', {name: 'Copy link'}), {force: true})
-  expect((await panel.findByRole('status')).textContent).toBe('The address changed. Send the new one.')
-  expect(write).not.toHaveBeenCalled()
+  expect((await panel.findByRole('status')).textContent).toBe('The address changed. The new link is copied.')
+  expect(write.mock.calls).toEqual([['https://g.example/s/leto-u-reky-abcd2345']])
   expect(requests).toEqual([`${random} name=leto-u-reky`])
   expect((await lastPart(panel)).value).toBe('leto-u-reky')
   expect(panel.getByText('-abcd2345')).toBeTruthy()

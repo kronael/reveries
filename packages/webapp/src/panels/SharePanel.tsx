@@ -27,17 +27,18 @@ export function SharePanel() {
   const send = (address: string) => saving ? undefined : address
   const link = encodeURIComponent(url)
   const say = (text: string, failed = false) => setNote({text, failed})
-  async function change(path: string, method: string, fields?: Record<string, string>, done = '') {
+  async function change(path: string, method: string, fields?: Record<string, string>) {
     setSaving(true)
     say('')
     try {
-      setShare(id, await request<Entry['share']>(path, {method, body: fields && new URLSearchParams(fields)}))
-      say(done)
+      const next = await request<Entry['share']>(path, {method, body: fields && new URLSearchParams(fields)})
+      setShare(id, next)
+      if (fields?.name) await copy(next!.url, 'The address changed. The new link is copied.', 'The address changed. Send the new one.')
     } catch (reason) { say((reason as Error).message, true) }
     setSaving(false)
   }
-  const copy = () => navigator.clipboard.writeText(url).then(() => say('Link copied.'))
-    .catch(() => say('Could not copy. Select the link above and copy it.'))
+  const copy = async (text: string, done: string, refused: string) =>
+    say(await navigator.clipboard?.writeText(text).then(() => done, () => refused) ?? refused)
   const linkPath = `api/links/${encodeURIComponent(share?.name ?? '')}`
   const message = note.text && <p role={note.failed ? 'alert' : 'status'}>{note.text}</p>
 
@@ -48,18 +49,17 @@ export function SharePanel() {
   </div>
   return <div className="share">
     {share ? <>
-      <LinkAddress key={share.name} url={url} name={share.name} onRename={name =>
-        void change(linkPath, 'POST', {name}, 'The address changed. Send the new one.')} />
+      <LinkAddress key={share.name} url={url} name={share.name} onRename={name => void change(linkPath, 'POST', {name})} />
       <small>Type a name of your own there: the old address stops working, and letters after the name keep strangers out.</small>
     </> : <input aria-label="Link" readOnly value={url} onFocus={event => event.target.select()} />}
-    <button className="primary" disabled={saving} onClick={() => void copy()}>Copy link</button>
+    <button className="primary" disabled={saving} onClick={() => void copy(url, 'Link copied.', 'Could not copy. Select the link above and copy it.')}>Copy link</button>
     {'share' in navigator && <button disabled={saving} onClick={() => void navigator.share({url}).catch(() => {})}>Share with an app</button>}
     {message}
     {share && <>
-      <fieldset className="tiles" disabled={saving}>
+      <fieldset className="tiles">
         <legend className="sr-only">The link works for</legend>
-        {ends.map(([days, label]) => <label key={days}><input type="radio" name="days" checked={endTile(share.expires) === days}
-          onChange={() => void change(linkPath, 'POST', {days})} />{label}</label>)}
+        {ends.map(([days, label]) => <label key={days}><input type="radio" name="days" readOnly checked={endTile(share.expires) === days}
+          onClick={() => saving || void change(linkPath, 'POST', {days})} />{label}</label>)}
       </fieldset>
       <small>{share.expires ? `Works until ${formatDay(share.expires)}.` : 'Works until you stop it.'}</small>
     </>}
