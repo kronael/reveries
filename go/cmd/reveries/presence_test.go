@@ -86,7 +86,7 @@ func TestAPageAndItsStreamNameTheLoadedGeneration(t *testing.T) {
 	if second == first {
 		t.Fatal("new content has the old number")
 	}
-	time.Sleep(2 * time.Millisecond)
+	time.Sleep(10 * time.Millisecond)
 	gallery.accessState, _ = gallery.newAccess(nil)
 	if named() == second {
 		t.Fatal("changed accounts have the old number")
