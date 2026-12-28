@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"fmt"
 	"net/http"
@@ -229,7 +230,7 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 	invite := inviteConfig{Expires: expires, MaxUses: maxUses, Admin: request.PostFormValue("admin") != ""}
 	if filter := strings.TrimSpace(request.PostFormValue("filter")); filter != "" {
 		invite.Filter = &filter
-		if err := gallery.validateInviteFilter(invite.Filter); err != nil {
+		if err := cmp.Or(gallery.validateInviteFilter(invite.Filter), checkJoins(filter)); err != nil {
 			gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")
 			return
 		}

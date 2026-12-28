@@ -1,5 +1,15 @@
 ## Open
 
+### RV274 — An invite can look used where a filter shuts its photos out (2026-12-28)
+
+`addsPhotos` in `go/cmd/reveries/invites.go` finds an invite's filter in the
+member's by its text. A filter written by hand such as
+`index=a not ((tag:c) or (tag:d))` holds `(tag:c) or (`, so an invite for
+`tag:c` opens the photo list and adds nothing. No use is spent.
+
+- **Severity:** low
+- **Status:** open. An admin edits the user's filter.
+
 ### RV272 — Turning a phone at the end of the list leaves the last photos below (2026-12-27)
 
 The first visible photo stays in view. At 390x844 turned to 844x390 the list

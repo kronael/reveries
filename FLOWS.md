@@ -156,7 +156,8 @@ joins.
 **Give a member more photos.** Create an invite with the new album and send it.
 A member who is signed in opens it and chooses Add to my account. Others choose
 I have an account. Sign in and add this invite. They keep what they saw before,
-and the new photos open at once. To take access away, edit the user.
+and the new photos open at once. To take access away, edit the
+user and revoke an invite that still works.
 
 **Replace a lost phone.** If someone stole it, unlink its passkey first. Open the user
 and choose Create sign-in link. Send it to the account holder. They can add

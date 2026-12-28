@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/server/pages"
 )
@@ -104,7 +105,7 @@ func (invite inviteConfig) adds(user userConfig) bool {
 }
 
 func (invite inviteConfig) addsPhotos(user userConfig) bool {
-	if user.Filter == nil {
+	if user.Filter == nil || strings.TrimSpace(*user.Filter) == "" {
 		return false
 	}
 	if invite.Filter == nil {
@@ -114,18 +115,32 @@ func (invite inviteConfig) addsPhotos(user userConfig) bool {
 	return held != *invite.Filter && !strings.Contains(held, part+" or (") && !strings.Contains(held, ") or "+part)
 }
 
+// checkJoins refuses a filter that would change inside "(a) or (b)": an order
+// does not parse there, and a quote that nothing closes pairs with a quote of
+// the other filter.
+func checkJoins(filter string) error {
+	if _, err := query.Parse("(" + filter + ")"); err != nil || query.HasLoneQuote(filter) {
+		return fmt.Errorf("photo filter %s: leave out the order, and write a value with an apostrophe in double quotes", filter)
+	}
+	return nil
+}
+
 // extend gives the user what the invite allows on top of what they have.
-func (invite inviteConfig) extend(user *userConfig) {
-	user.Admin = user.Admin || invite.Admin
+func (invite inviteConfig) extend(user *userConfig) error {
 	switch {
 	case !invite.addsPhotos(*user):
 	case invite.Filter == nil:
 		user.Filter = nil
 	default:
+		if err := cmp.Or(checkJoins(*user.Filter), checkJoins(*invite.Filter)); err != nil {
+			return err
+		}
 		// "a b or c" means a and (b or c), so both sides need their own parentheses.
 		both := "(" + *user.Filter + ") or (" + *invite.Filter + ")"
 		user.Filter = &both
 	}
+	user.Admin = user.Admin || invite.Admin
+	return nil
 }
 
 // openInvite answers a member who follows an invite: it asks before it adds
@@ -141,6 +156,8 @@ func (gallery *Gallery) openInvite(writer http.ResponseWriter, request *http.Req
 	}
 	invite, user := current.invites[index], current.users[member]
 	setInviteHeaders(writer)
+	// Without a referrer an old Safari sends the form as if from another site.
+	writer.Header().Set("Referrer-Policy", "same-origin")
 	if !invite.adds(user) {
 		redirect(writer, gallery.invitedPhotos(invite))
 		return true
@@ -150,10 +167,14 @@ func (gallery *Gallery) openInvite(writer http.ResponseWriter, request *http.Req
 	}
 	data := pages.InviteData{
 		AssetBase: gallery.publicBase(), Invite: token, Name: cmp.Or(user.Name, user.Username),
-		Photos: invite.addsPhotos(user), Admin: invite.Admin && !user.Admin,
+		Admin: invite.Admin && !user.Admin,
 	}
-	if invite.Filter != nil {
-		data.Filter = *invite.Filter
+	if invite.addsPhotos(user) {
+		filter := ""
+		if invite.Filter != nil {
+			filter = *invite.Filter
+		}
+		data.Photos, _, _ = listName(filter)
 	}
 	if err := pages.Invite(writer, http.StatusOK, data); err != nil {
 		writeError(writer, http.StatusInternalServerError, "Failed to serve the invite page")
@@ -189,9 +210,8 @@ func (gallery *Gallery) handleInvite(writer http.ResponseWriter, request *http.R
 		if !invite.isActive(time.Now()) {
 			return errInviteUnavailable
 		}
-		invite.extend(&snapshot.Users[member])
 		snapshot.Invites[index].Used++
-		return nil
+		return invite.extend(&snapshot.Users[member])
 	})
 	if errors.Is(err, errInviteUnavailable) {
 		gallery.refuseInvite(writer, false)

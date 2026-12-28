@@ -4,7 +4,7 @@
 <div class="short-form">
   <p>You are signed in as <strong>{{.Name}}</strong>. This invite adds:</p>
   <ul>
-    {{if .Photos}}<li>{{if .Filter}}photos and videos: <code>{{.Filter}}</code>{{else}}all photos and videos{{end}}</li>{{end}}
+    {{with .Photos}}<li>{{.}}</li>{{end}}
     {{if .Admin}}<li>admin rights: manage users and invites</li>{{end}}
   </ul>
   <p>You keep everything you have now.</p>

@@ -41,12 +41,38 @@ func TestAnInviteAddsToWhatAUserSees(t *testing.T) {
 		if test.want == "" {
 			continue
 		}
-		invite.extend(&user)
+		if err := invite.extend(&user); err != nil {
+			t.Fatalf("%s: %v", test.name, err)
+		}
 		if filterOf(user) != test.want || user.Admin != test.admin {
 			t.Errorf("%s: %q admin %v, want %q", test.name, filterOf(user), user.Admin, test.want)
 		}
 		if invite.adds(user) {
 			t.Errorf("%s: the invite adds again to %q", test.name, filterOf(user))
+		}
+	}
+}
+
+func TestAFilterThatWouldChangeInTheUnionIsRefused(t *testing.T) {
+	for _, test := range []struct{ held, filter string }{
+		{"index=fam not path:'a", "tag:kids'"}, // the union would show path 'a
+		{"tag:dad's", "tag:mom's"},
+		{"tag:a order by date", "tag:b"},
+		{"tag:a", "tag:b order by date"},
+	} {
+		user, invite := userConfig{Filter: &test.held}, inviteConfig{Filter: &test.filter, Admin: true}
+		if err := invite.extend(&user); err == nil || *user.Filter != test.held || user.Admin {
+			t.Errorf("%s + %s = %s, admin %v, %v", test.held, test.filter, *user.Filter, user.Admin, err)
+		}
+	}
+	rig, _ := bobWithInvite(t, 1)
+	for filter, want := range map[string]int{
+		"tag:b order by date": http.StatusBadRequest, "tag:mom's": http.StatusBadRequest, `tag:"mom's"`: http.StatusSeeOther,
+	} {
+		recorder := adminCall{method: http.MethodPost, path: "/admin/invites", login: "root:rootpw",
+			form: url.Values{"days": {"7"}, "maxUses": {"1"}, "filter": {filter}}}.serve(rig.routes)
+		if recorder.Code != want {
+			t.Errorf("an invite for %s: %d, want %d", filter, recorder.Code, want)
 		}
 	}
 }
@@ -70,7 +96,7 @@ func TestASignedInUserAddsAnInviteToTheAccount(t *testing.T) {
 	before := string(readBytes(t, rig.file))
 	page := adminCall{path: "/auth/sign-in?invite=tok", headers: sessionHeader(session)}.serve(rig.routes)
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "You are signed in as <strong>bob</strong>") ||
-		!strings.Contains(page.Body.String(), "id:e268dbb03b") || strings.Contains(page.Body.String(), "admin rights") {
+		!strings.Contains(page.Body.String(), "<li>") || strings.Contains(page.Body.String(), "admin rights") {
 		t.Fatalf("the invite page: %d %s", page.Code, page.Body)
 	}
 	if string(readBytes(t, rig.file)) != before {

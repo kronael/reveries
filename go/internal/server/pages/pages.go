@@ -71,14 +71,13 @@ type SignInData struct {
 	Member string
 }
 
-// InviteData is what a signed-in user sees of an invite: Photos and Admin say
-// what it adds, and Filter is the search for the photos, empty for all.
+// InviteData is what a signed-in user sees of an invite: Photos names the
+// photos it adds, if any, and Admin says that it adds admin rights.
 type InviteData struct {
 	AssetBase string
 	Invite    string
 	Name      string
-	Photos    bool
-	Filter    string
+	Photos    string
 	Admin     bool
 }
 

@@ -218,7 +218,7 @@ server:
       - 127.0.0.1
     google:
       clientId: <client id>
-      clientSecretFile: /srv/key/reveries/google_secret
+      clientSecretFile: /srv/data/reveries/google_secret
 ```
 
 Create the YAML file named by `server.auth.usersFile` with mode 0600 and at
