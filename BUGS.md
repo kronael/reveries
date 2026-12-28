@@ -1,5 +1,16 @@
 ## Open
 
+### RV273 — No sidecar is written when a source is reached through a link (2026-12-28)
+
+With `sources[].dir` below a symbolic link, for example `/srv/foto/set` where
+`/srv/foto` links to another disk, a tag is saved but its `.xmp` is not written:
+`unsafe source path "../../../mnt/foto/set/photo.jpg.xmp"`. The resolved path is
+taken relative to the unresolved root (`go/internal/export/meta.go`). A
+container is not affected, because Docker resolves the link of a mount.
+
+- **Severity:** medium
+- **Status:** open. Set the real directory as the source.
+
 ### RV272 — Turning a phone at the end of the list leaves the last photos below (2026-12-27)
 
 The first visible photo stays in view. At 390x844 turned to 844x390 the list
