@@ -1,0 +1,17 @@
+{{define "title"}}Add to your account{{end}}
+{{define "content"}}
+<h1>Add to your account</h1>
+<div class="short-form">
+  <p>You are signed in as <strong>{{.Name}}</strong>. This invite adds:</p>
+  <ul>
+    {{if .Photos}}<li>{{if .Filter}}photos and videos: <code>{{.Filter}}</code>{{else}}all photos and videos{{end}}</li>{{end}}
+    {{if .Admin}}<li>admin rights: manage users and invites</li>{{end}}
+  </ul>
+  <p>You keep everything you have now.</p>
+  <form method="post" action="{{.AssetBase}}auth/invite">
+    <input type="hidden" name="invite" value="{{.Invite}}">
+    <button class="primary">Add to my account</button>
+  </form>
+  <a class="button secondary" href="{{.AssetBase}}auth/sign-in?invite={{.Invite}}&amp;new=1">I am somebody else</a>
+</div>
+{{end}}

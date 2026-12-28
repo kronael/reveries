@@ -23,6 +23,7 @@ var (
 	signIn  = template.Must(template.ParseFS(files, "base.html", "sign-in.html"))
 	noUser  = template.Must(template.ParseFS(files, "base.html", "no-user.html"))
 	photo   = template.Must(template.ParseFS(files, "base.html", "photo.html"))
+	invite  = template.Must(template.ParseFS(files, "base.html", "invite.html"))
 	denied  = template.Must(template.ParseFS(files, "base.html", "denied.html"))
 )
 
@@ -66,6 +67,24 @@ type SignInData struct {
 	PasskeyHost string
 	// Returning is set for a sign-in link: the invited person has an account.
 	Returning bool
+	// Member is where a person with an account signs in and keeps the invite.
+	Member string
+}
+
+// InviteData is what a signed-in user sees of an invite: Photos and Admin say
+// what it adds, and Filter is the search for the photos, empty for all.
+type InviteData struct {
+	AssetBase string
+	Invite    string
+	Name      string
+	Photos    bool
+	Filter    string
+	Admin     bool
+}
+
+// Invite writes the page that adds an invite to an account, built whole like Admin.
+func Invite(writer http.ResponseWriter, status int, data InviteData) error {
+	return render(writer, status, invite, data)
 }
 
 // PasskeyScript writes the script behind the passkey forms.

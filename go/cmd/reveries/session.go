@@ -181,6 +181,9 @@ func (gallery *Gallery) handleSignIn(writer http.ResponseWriter, request *http.R
 	}
 	query := request.URL.Query()
 	if query.Has("invite") {
+		if gallery.openInvite(writer, request, query.Get("invite")) {
+			return
+		}
 		if !gallery.isInviteActive(query.Get("invite")) || !gallery.canJoin() {
 			gallery.refuseInvite(writer, false)
 			return
@@ -294,6 +297,7 @@ func (gallery *Gallery) renderSignIn(
 		if index := inviteIndex(invites, invite); index >= 0 {
 			data.Returning = invites[index].User != ""
 		}
+		data.Member = gallery.publicBase() + "auth/sign-in?return=" + url.QueryEscape(gallery.publicBase()+"join/"+invite)
 	}
 	query := url.Values{"return": {returnTo}}
 	if invite != "" {

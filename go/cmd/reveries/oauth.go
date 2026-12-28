@@ -174,6 +174,11 @@ func (gallery *Gallery) handleProviderCallback(
 		writeError(writer, http.StatusBadRequest, "The sign-in with the provider failed")
 		return
 	}
+	if users := gallery.access().users; pending.invite != "" && !gallery.isSignInLink(pending.invite) &&
+		slices.ContainsFunc(users, func(user userConfig) bool { return *user.link(name) == id }) {
+		// Somebody who has an account signs in to it and gets the access there.
+		pending = pendingSignIn{returnTo: gallery.publicBase() + "join/" + url.PathEscape(pending.invite)}
+	}
 	if pending.invite != "" {
 		username, err := gallery.linkInvited(pending.invite, name, id)
 		switch {

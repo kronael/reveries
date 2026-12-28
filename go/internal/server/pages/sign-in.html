@@ -22,7 +22,7 @@
   <a class="button secondary" href="{{.Href}}">Continue with {{.Label}}</a>
   {{end}}
   {{end}}
-  {{if and .Invite (not .Returning)}}<a class="button secondary" href="{{.AssetBase}}">Already joined? Sign in</a>{{end}}
+  {{if and .Invite (not .Returning)}}<a class="button secondary" href="{{.Member}}">I have an account. Sign in and add this invite</a>{{end}}
   {{if not .Invite}}
   {{if or .Providers .PasskeyHost}}<details class="password-sign-in"{{if .Error}} open{{end}}>
     <summary>Sign in with a password</summary>

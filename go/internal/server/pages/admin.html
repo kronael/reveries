@@ -134,7 +134,7 @@
     <span>{{.Filter}}</span>
     <span>{{.Expires}}</span>
   </a>
-  {{else}}<p class="note">No invites. An invite is a link that lets a person create their own account.</p>{{end}}
+  {{else}}<p class="note">No invites. An invite is a link that lets a person create an account, or adds photos to the account they have.</p>{{end}}
 </div>
 {{end}}
 
@@ -181,11 +181,12 @@
       <label><input type="radio" name="days" value="365"{{if eq $days "365"}} checked{{end}}>1 year</label>
       <label><input type="radio" name="days" value="forever"{{if eq $days "forever"}} checked{{end}}>For ever</label>
     </fieldset>
-    <label>Photos invitees can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Photos invitees can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="invite-filter-help"></label>
+    <p class="note" id="invite-filter-help">A person who has an account already keeps their photos and gets these too.</p>
     {{$uses := or (.Form.Get "maxUses") "1"}}
     <details{{if ne $uses "1"}} open{{end}}>
       <summary>For more than one person</summary>
-      <label>How many may join<input type="number" name="maxUses" min="1" value="{{$uses}}" required></label>
+      <label>How many may use it<input type="number" name="maxUses" min="1" value="{{$uses}}" required></label>
     </details>
     <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
     <p class="note">Admins can manage all users and issue invites. Only admins see photos tagged hidden.</p>

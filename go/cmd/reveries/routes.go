@@ -105,6 +105,9 @@ func (gallery *Gallery) routes() http.Handler {
 	outer.Handle("/auth/sign-in", crossOrigin.Handler(methods(
 		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead, http.MethodPost,
 	)))
+	outer.Handle("/auth/invite", crossOrigin.Handler(methods(
+		http.HandlerFunc(gallery.handleInvite), http.MethodPost,
+	)))
 	for pattern, handler := range gallery.passkeyRoutes() {
 		outer.Handle(pattern, crossOrigin.Handler(handler))
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kronael/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/server/pages"
 )
 
 const (
@@ -94,6 +96,119 @@ func (gallery *Gallery) isInviteActive(token string) bool {
 	invites := gallery.access().invites
 	index := inviteIndex(invites, token)
 	return index >= 0 && invites[index].isActive(time.Now())
+}
+
+// adds says whether the invite gives the user something they do not have.
+func (invite inviteConfig) adds(user userConfig) bool {
+	return invite.Admin && !user.Admin || invite.addsPhotos(user)
+}
+
+func (invite inviteConfig) addsPhotos(user userConfig) bool {
+	if user.Filter == nil {
+		return false
+	}
+	if invite.Filter == nil {
+		return true
+	}
+	held, part := *user.Filter, "("+*invite.Filter+")"
+	return held != *invite.Filter && !strings.Contains(held, part+" or (") && !strings.Contains(held, ") or "+part)
+}
+
+// extend gives the user what the invite allows on top of what they have.
+func (invite inviteConfig) extend(user *userConfig) {
+	user.Admin = user.Admin || invite.Admin
+	switch {
+	case !invite.addsPhotos(*user):
+	case invite.Filter == nil:
+		user.Filter = nil
+	default:
+		// "a b or c" means a and (b or c), so both sides need their own parentheses.
+		both := "(" + *user.Filter + ") or (" + *invite.Filter + ")"
+		user.Filter = &both
+	}
+}
+
+// openInvite answers a member who follows an invite: it asks before it adds
+// the access, and shows the photos to one who has it already. It reports false
+// where the invite makes or opens another account.
+func (gallery *Gallery) openInvite(writer http.ResponseWriter, request *http.Request, token string) bool {
+	current := gallery.access()
+	index := inviteIndex(current.invites, token)
+	member := userIndex(current.users, gallery.sessionUser(request))
+	if index < 0 || member < 0 || current.invites[index].User != "" || current.users[member].Share != "" ||
+		request.URL.Query().Has("new") {
+		return false
+	}
+	invite, user := current.invites[index], current.users[member]
+	setInviteHeaders(writer)
+	if !invite.adds(user) {
+		redirect(writer, gallery.invitedPhotos(invite))
+		return true
+	}
+	if !invite.isActive(time.Now()) {
+		return false
+	}
+	data := pages.InviteData{
+		AssetBase: gallery.publicBase(), Invite: token, Name: cmp.Or(user.Name, user.Username),
+		Photos: invite.addsPhotos(user), Admin: invite.Admin && !user.Admin,
+	}
+	if invite.Filter != nil {
+		data.Filter = *invite.Filter
+	}
+	if err := pages.Invite(writer, http.StatusOK, data); err != nil {
+		writeError(writer, http.StatusInternalServerError, "Failed to serve the invite page")
+	}
+	return true
+}
+
+func (gallery *Gallery) invitedPhotos(invite inviteConfig) string {
+	if invite.Filter == nil {
+		return gallery.publicBase()
+	}
+	return gallery.publicBase() + "photos?q=" + url.QueryEscape(*invite.Filter)
+}
+
+// handleInvite adds the access of an invite to the signed-in user.
+func (gallery *Gallery) handleInvite(writer http.ResponseWriter, request *http.Request) {
+	setInviteHeaders(writer)
+	if err := parseForm(writer, request); err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	var invite inviteConfig
+	err := gallery.editUsersFile(func(snapshot *usersFile) error {
+		index := inviteIndex(snapshot.Invites, request.PostFormValue("invite"))
+		member := userIndex(snapshot.Users, gallery.sessionUser(request))
+		if index < 0 || member < 0 || snapshot.Invites[index].User != "" || snapshot.Users[member].Share != "" {
+			return errInviteUnavailable
+		}
+		invite = snapshot.Invites[index]
+		if !invite.adds(snapshot.Users[member]) {
+			return nil
+		}
+		if !invite.isActive(time.Now()) {
+			return errInviteUnavailable
+		}
+		invite.extend(&snapshot.Users[member])
+		snapshot.Invites[index].Used++
+		return nil
+	})
+	if errors.Is(err, errInviteUnavailable) {
+		gallery.refuseInvite(writer, false)
+		return
+	}
+	if err != nil {
+		gallery.errorf("Failed to add the access of an invite: %s", server.ErrorChain(err))
+		writeError(writer, http.StatusInternalServerError, "Failed to add the access of the invite")
+		return
+	}
+	redirect(writer, gallery.invitedPhotos(invite))
+}
+
+func (gallery *Gallery) isSignInLink(token string) bool {
+	invites := gallery.access().invites
+	index := inviteIndex(invites, token)
+	return index >= 0 && invites[index].User != ""
 }
 
 func (gallery *Gallery) canJoin() bool {

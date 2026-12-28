@@ -220,8 +220,9 @@ The server renders these [pages](go/internal/server/pages). See [account and sha
   and configured providers. Sign in with a password expands the form. It
   opens by default if it's the only choice and stays open after an error.
   Privacy (`/privacy`) and Terms (`/terms`) are public.
-- `/join/:name` shows Join Reveries or, for an existing account, Welcome
-  back without a name field. An unrecognised provider account gets the
+- `/join/:name` shows Join Reveries or, for a sign-in link, Welcome
+  back without a name field. A signed-in member sees Add to your account with
+  what the invite adds, and can choose I am somebody else. An unrecognised provider account gets the
   provider and account ID, advice to ask for an invite and Back to sign in.
 - Account (`/auth/`) shows the username, profile and linked providers.
   Where passkeys are on, Add a passkey is there too.

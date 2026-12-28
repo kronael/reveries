@@ -303,7 +303,7 @@ func TestTheSignInPageAndTheChallengeOfferOnlyConfiguredProviders(t *testing.T) 
 	if !strings.Contains(page, "<title>Join Reveries</title>") {
 		t.Errorf("a link preview does not name the invite: %.600s", page)
 	}
-	if !strings.Contains(page, `href="/reveries/">Already joined? Sign in</a>`) {
+	if !strings.Contains(page, `href="/reveries/auth/sign-in?return=%2Freveries%2Fjoin%2Ftok">I have an account. Sign in and add this invite</a>`) {
 		t.Errorf("the join page has no way in for a person with an account: %.600s", page)
 	}
 	if !strings.Contains(page, "Sign in with Google") ||
@@ -523,9 +523,9 @@ func TestUnlinkEndsAnExistingProviderSession(t *testing.T) {
 
 }
 
-func TestAnIdBoundToAnotherUserDoesNotBindWithThisInvite(t *testing.T) {
+func TestAnIdBoundToAnotherUserDoesNotTakeASignInLink(t *testing.T) {
 	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers+"  google: g-1\n",
-		"tok", time.Now().Add(time.Hour), 1))
+		"tok", time.Now().Add(time.Hour), 1)+"    user: root\n")
 	before := readBytes(t, rig.file)
 
 	state := stateOf(t, rig.start("google", url.Values{"invite": {"tok"}}, nil))
