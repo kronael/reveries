@@ -271,6 +271,32 @@ func TestJournalDiffOrderAndReplayMatchLegacyContract(t *testing.T) {
 	}
 }
 
+// The owner may move the photos to another disk and change the source.
+func TestASourceThatMovedKeepsItsEntries(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	filename := filepath.Join(t.TempDir(), "photos.idx")
+	writeFixture(t, filepath.Join(first, "one.jpg"), "one")
+	update := func(dir string) File {
+		t.Helper()
+		if _, err := Update(context.Background(), dir, filename, Options{Checksum: true, Journal: "batch"}); err != nil {
+			t.Fatal(err)
+		}
+		index, err := ApplyJournal(filename, "batch", false, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return index
+	}
+	update(first)
+	if err := os.Rename(filepath.Join(first, "one.jpg"), filepath.Join(second, "one.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	moved := update(second)
+	if moved.Base != second || len(moved.Data) != 1 || moved.Data[0].Filename != "one.jpg" {
+		t.Fatalf("index = %+v, want one.jpg under %s", moved, second)
+	}
+}
+
 func TestJournalApplyRejectsAnotherIndexAndPreservesInputs(t *testing.T) {
 	dir := t.TempDir()
 	first := filepath.Join(t.TempDir(), "first.idx")

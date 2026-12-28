@@ -321,15 +321,11 @@ func ApplyJournal(indexFilename, journal string, keep, dryRun bool) (File, error
 			change.IndexCreated, index.Created,
 		)
 	}
-	if exists && change.Base != index.Base {
-		return File{}, fmt.Errorf(
-			"journal base %s does not match index base %s", change.Base, index.Base,
-		)
-	}
 	if !exists {
 		index = File{Type: Type, Created: common.ISOTime(time.Now()), Base: change.Base, Data: []Entry{}}
 	}
-	if exists && emptyChanges(change.Data) {
+	// A source that moved to another folder keeps its entries under the new base.
+	if exists && change.Base == index.Base && emptyChanges(change.Data) {
 		if !dryRun && !keep {
 			if err := os.Remove(JournalFilename(indexFilename, journal)); err != nil {
 				return File{}, fmt.Errorf("remove journal: %w", err)
@@ -391,7 +387,7 @@ func walk(
 		if walkErr != nil {
 			if folder, denied := DeniedFolder(base, filename, item, walkErr); denied {
 				entries = append(entries, knownBelow(known, folder)...)
-				if _, said := saidDenied.LoadOrStore(filename, true); !said && options.Logf != nil {
+				if _, said := saidSkipped.LoadOrStore(filename, true); !said && options.Logf != nil {
 					options.Logf("Skipped the folder %s, it cannot be read: %v", filename, walkErr)
 				}
 				return nil
@@ -421,6 +417,11 @@ func walk(
 				return filepath.SkipDir
 			}
 			return nil
+		}
+		if item.Type()&fs.ModeSymlink != 0 {
+			if _, said := saidSkipped.LoadOrStore(filename, true); !said && options.Logf != nil {
+				options.Logf("Skipped the link %s: a source may be a link, but not what it holds", filename)
+			}
 		}
 		info, err := item.Info()
 		if errors.Is(err, fs.ErrNotExist) {
@@ -471,8 +472,8 @@ func walk(
 	return entries, limit.exceeded, invalid, nil
 }
 
-// saidDenied holds the unreadable folders already logged by this process.
-var saidDenied sync.Map
+// saidSkipped holds the unreadable folders and the links already logged by this process.
+var saidSkipped sync.Map
 
 // DeniedFolder says whether a walk error is a folder below base that may not be
 // read, such as the lost+found of a disk, and names it relative to base. The
@@ -714,37 +715,24 @@ func matches(one, other Entry) bool {
 		one.Ino == other.Ino
 }
 
+// applyChanges goes by the names below the source, which stay when it moves.
 func applyChanges(index File, journal Journal) []Entry {
 	removed := map[string]bool{}
-	for _, entry := range journal.Data.Changes {
-		removed[journalPath(journal.Base, entry.Filename)] = true
-	}
-	for _, entry := range journal.Data.Removes {
-		removed[journalPath(journal.Base, entry.Filename)] = true
+	for _, entry := range append(slices.Clone(journal.Data.Changes), journal.Data.Removes...) {
+		removed[entry.Filename] = true
 	}
 	result := []Entry{}
 	for _, entry := range index.Data {
-		if !removed[journalPath(index.Base, entry.Filename)] {
+		if !removed[entry.Filename] {
 			result = append(result, entry)
 		}
 	}
 	for _, entry := range append(journal.Data.Changes, journal.Data.Adds...) {
 		entry.PrevSHA1Sum = ""
-		if index.Base != journal.Base {
-			absolute := journalPath(journal.Base, entry.Filename)
-			relative, err := filepath.Rel(index.Base, absolute)
-			if err == nil {
-				entry.Filename = filepath.ToSlash(relative)
-			}
-		}
 		result = append(result, entry)
 	}
 	sortEntries(result)
 	return result
-}
-
-func journalPath(base, filename string) string {
-	return filepath.Clean(filepath.Join(base, filepath.FromSlash(filename)))
 }
 
 func emptyChanges(changes Changes) bool {

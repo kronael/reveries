@@ -82,6 +82,8 @@ can browse while it runs. The stages are internal to [`reveries run import`](go/
 
 1. Index the source directories. A source may be a symlink. Both the watcher
    and index follow it, but `base` and checksum paths keep the configured name.
+   Links inside a source are skipped, and the log names them. A source keeps its
+   entries when its `dir` changes, as after a move to another disk.
 2. [Extract](go/internal/extractor/pipeline.go) previews and metadata under each
    file ID. Go uses ExifTool, FFmpeg, FFprobe, ImageMagick, native image operations
    and optional HTTP services. Only successful entries update the cache.
