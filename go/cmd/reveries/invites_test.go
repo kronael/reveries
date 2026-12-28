@@ -87,7 +87,7 @@ func bobWithInvite(t *testing.T, maxUses int) (*oauthRig, string) {
 
 func (rig *oauthRig) addInvite(token string, headers map[string]string) (status int, location string) {
 	recorder := adminCall{method: http.MethodPost, path: "/auth/invite",
-		form: url.Values{"invite": {"tok"}}, headers: headers}.serve(rig.routes)
+		form: url.Values{"invite": {token}}, headers: headers}.serve(rig.routes)
 	return recorder.Code, recorder.Header().Get("Location")
 }
 

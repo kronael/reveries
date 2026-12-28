@@ -297,7 +297,7 @@ func (gallery *Gallery) renderSignIn(
 		if index := inviteIndex(invites, invite); index >= 0 {
 			data.Returning = invites[index].User != ""
 		}
-		data.Member = gallery.publicBase() + "auth/sign-in?return=" + url.QueryEscape(gallery.publicBase()+"join/"+invite)
+		data.Member = gallery.publicBase() + "auth/sign-in?return=" + url.QueryEscape(gallery.publicBase()+"join/"+url.PathEscape(invite))
 	}
 	query := url.Values{"return": {returnTo}}
 	if invite != "" {

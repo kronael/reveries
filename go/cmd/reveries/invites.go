@@ -156,8 +156,6 @@ func (gallery *Gallery) openInvite(writer http.ResponseWriter, request *http.Req
 	}
 	invite, user := current.invites[index], current.users[member]
 	setInviteHeaders(writer)
-	// Without a referrer an old Safari sends the form as if from another site.
-	writer.Header().Set("Referrer-Policy", "same-origin")
 	if !invite.adds(user) {
 		redirect(writer, gallery.invitedPhotos(invite))
 		return true
@@ -165,6 +163,8 @@ func (gallery *Gallery) openInvite(writer http.ResponseWriter, request *http.Req
 	if !invite.isActive(time.Now()) {
 		return false
 	}
+	// Without a referrer an old Safari sends the form as if from another site.
+	writer.Header().Set("Referrer-Policy", "same-origin")
 	data := pages.InviteData{
 		AssetBase: gallery.publicBase(), Invite: token, Name: cmp.Or(user.Name, user.Username),
 		Admin: invite.Admin && !user.Admin,
