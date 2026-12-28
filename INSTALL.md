@@ -218,7 +218,7 @@ server:
       - 127.0.0.1
     google:
       clientId: <client id>
-      clientSecret: <client secret>
+      clientSecretFile: /srv/key/reveries/google_secret
 ```
 
 Create the YAML file named by `server.auth.usersFile` with mode 0600 and at
@@ -252,7 +252,9 @@ passkeys and provider sign-in need this.
 See [passkey host requirements](ARCHITECTURE.md#a-passkey-is-a-key-pair-and-the-server-keeps-the-public-half). For Google Branding,
 use the public URL as the home page and append `privacy` and `terms` for the policies.
 
-Both `server.auth.google` and `server.auth.facebook` need `clientId` and `clientSecret`.
+Both `server.auth.google` and `server.auth.facebook` need `clientId` and the client secret.
+Put the secret alone into a file that only the gallery can read and name it in
+`clientSecretFile`, or write it as `clientSecret` into the configuration.
 For OpenID Connect, `server.auth.oidc` also needs an HTTPS `issuer`. If you change
 the issuer, give each affected user a new sign-in link. Register the corresponding
 redirect URI with each provider.

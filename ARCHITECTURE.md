@@ -357,7 +357,7 @@ filter without users filters every request as anonymous.
 ### The user's filter is the permission on every route
 
 The [server](go/internal/server/user_filter.go) combines each query with the
-user's `filter` using `and`. An invite sets the initial filter. Combine terms
+user's `filter` using `and`. An invite sets the initial filter or widens it. Combine terms
 with `and`, `not` and parentheses. For example, `tag:family` selects a tag,
 `index = family` a source and `path = "2024/holiday"` one folder.
 `path = holiday or path ~ holiday/` includes subfolders. The second test means
@@ -582,6 +582,13 @@ Each [invite](go/cmd/reveries/invites.go) stores a unique `token`, RFC 3339 UTC
 hyphen and eight random characters, even for an admin invite.
 
 `GET /join/<token>` redirects to `<publicUrl>auth/sign-in?invite=<token>`.
+A signed-in member sees what the invite adds and confirms it with
+`POST /auth/invite`. The member's filter becomes `(own) or (invite)`, an invite
+without a filter removes it, and the `admin` flag adds admin rights. Nothing is
+taken away. The member lands on the invite's photos. An invite that adds nothing
+spends no use and opens those photos, also when it is spent or expired. The
+session of an album link counts as a stranger.
+
 Only a successful redemption spends a use, even if the person closes Account
 without saving a profile. Their username starts with `u-` and a random suffix.
 `POST /admin/invites/{token}/revoke` removes even an expired or spent invite
@@ -639,7 +646,7 @@ clears the cookie and redirects to the base path. Over https it also sends
 The server uses the OAuth 2.0 authorization-code flow in `golang.org/x/oauth2`.
 [go-oidc](https://github.com/coreos/go-oidc) discovers endpoints and verifies
 signed ID tokens. See [provider setup](INSTALL.md#access). A provider is on only
-with both `clientId` and `clientSecret`. It then needs an HTTPS
+with both `clientId` and a client secret (`clientSecret`, or the file `clientSecretFile`). It then needs an HTTPS
 `server.publicUrl`, or the server does not start. Both routes of an unconfigured
 provider return 404 and the page omits its button.
 
@@ -667,7 +674,9 @@ An unavailable issuer gives 502 without blocking startup or other providers.
    `/me` with `appsecret_proof`, the hex HMAC-SHA256 of the token keyed with
    the app secret. Calls time out after 10 seconds. It discards the tokens.
    Failure returns 400 without a session or account link.
-4. With an invite, the server rechecks the grant and provider ID under the users
+4. A provider ID that has a user signs that user in and returns to
+   `/join/<token>`, unless the invite is a sign-in link. With any other ID the
+   server rechecks the grant and the ID under the users
    lock. A sign-in link attaches the ID to its user. A regular invite creates a
    user with the grant's filter and admin flag. One save records the account
    and increments `used`. Failure returns 500 without spending a use.

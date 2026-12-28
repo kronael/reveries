@@ -433,6 +433,7 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 	for _, key := range []string{
 		"storage.dir", "database.file", "events.file",
 		"extractor.geoReverse.geonames", "server.auth.usersFile",
+		"server.auth.google.clientSecretFile", "server.auth.facebook.clientSecretFile", "server.auth.oidc.clientSecretFile",
 	} {
 		if err := resolveNestedPath(config, resolveKnown, key); err != nil {
 			return err

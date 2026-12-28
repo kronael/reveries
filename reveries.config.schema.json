@@ -337,6 +337,10 @@
                 },
                 "clientSecret": {
                   "type": "string"
+                },
+                "clientSecretFile": {
+                  "description": "File that holds the client secret, in place of clientSecret. Resolved like events.file.",
+                  "type": "string"
                 }
               }
             },
@@ -349,6 +353,10 @@
                   "type": "string"
                 },
                 "clientSecret": {
+                  "type": "string"
+                },
+                "clientSecretFile": {
+                  "description": "File that holds the client secret, in place of clientSecret. Resolved like events.file.",
                   "type": "string"
                 }
               }
@@ -369,6 +377,10 @@
                   "type": "string"
                 },
                 "clientSecret": {
+                  "type": "string"
+                },
+                "clientSecretFile": {
+                  "description": "File that holds the client secret, in place of clientSecret. Resolved like events.file.",
                   "type": "string"
                 }
               }

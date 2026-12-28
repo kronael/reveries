@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -64,6 +65,26 @@ type providerConfig struct {
 	Issuer       string `json:"issuer"`
 	ClientID     string `json:"clientId"`
 	ClientSecret string `json:"clientSecret"`
+	// ClientSecretFile holds the secret, so that the configuration holds none.
+	ClientSecretFile string `json:"clientSecretFile"`
+}
+
+func (settings *providerConfig) readSecret() error {
+	if settings == nil || settings.ClientSecretFile == "" {
+		return nil
+	}
+	if settings.ClientSecret != "" {
+		return errors.New("clientSecretFile: set it or clientSecret, not both")
+	}
+	data, err := os.ReadFile(settings.ClientSecretFile)
+	if err != nil {
+		return fmt.Errorf("clientSecretFile: %w", err)
+	}
+	settings.ClientSecret = strings.TrimSpace(string(data))
+	if settings.ClientSecret == "" {
+		return fmt.Errorf("clientSecretFile %s is empty", settings.ClientSecretFile)
+	}
+	return nil
 }
 
 func (auth *authConfig) provider(name string) *providerConfig {
@@ -307,7 +328,12 @@ func (config *galleryConfig) validateAuth() error {
 			)
 		}
 	}
-	for name := range providers {
+	for name, settings := range map[string]*providerConfig{
+		"google": auth.Google, "facebook": auth.Facebook, "oidc": auth.OIDC,
+	} {
+		if err := settings.readSecret(); err != nil {
+			return fmt.Errorf("server.auth.%s.%w", name, err)
+		}
 		if auth.provider(name) == nil {
 			continue
 		}

@@ -48,6 +48,11 @@ To move an existing gallery to this version, follow the
 - An invite works for 7 days, 30 days, 1 year or for ever, for one person
   unless you allow more. Its name is optional and gets eight random
   characters too.
+- An invite also adds photos or admin rights to an account that exists. The
+  member opens it, sees what it adds and confirms. A person who is signed out
+  signs in first and keeps the invite.
+- `clientSecretFile` of a sign-in provider names a file with the client secret,
+  so the configuration holds no secret.
 
 ### Changed
 
