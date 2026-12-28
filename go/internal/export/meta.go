@@ -346,6 +346,11 @@ func metadataSidecar(
 	primaryFile metadataFile,
 	guarded bool,
 ) (string, bool, error) {
+	// The source may be a link or lie below one; the paths below are real ones.
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", false, err
+	}
 	primary, err := containedExisting(root, primaryFile.Filename)
 	if err != nil {
 		return "", false, err

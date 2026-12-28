@@ -123,6 +123,44 @@ func TestExportMetaUpdatesIndexedSidecarAndPreservesItOnFailure(t *testing.T) {
 	}
 }
 
+// The photo set is a link, and so is the folder that holds it.
+func TestSidecarsOfALinkedSourceAreWritten(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "deep", "disk", "wedding")
+	if err := os.MkdirAll(filepath.Join(real, "in"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "in", "one.jpg"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, target := range map[string]string{
+		"media": "deep/disk", "deep/disk/set": "wedding",
+	} {
+		if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	indexFile := filepath.Join(root, "photos.idx")
+	writeMetaIndex(t, indexFile, filepath.Join(root, "media", "set"))
+	databaseFile := filepath.Join(root, "database.db")
+	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","data":[{"id":"x","files":[{"index":"photos","filename":"in/one.jpg"}]}]}`)
+	eventsFile := filepath.Join(root, "events.db")
+	if err := events.Append(eventsFile, []events.Event{{
+		Type: "userAction", ID: "tag", TargetIDs: []string{"x"},
+		Actions: []events.Action{{Action: "addTag", Value: "new"}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ExportMeta(MetaOptions{
+		DatabaseFile: databaseFile, EventsFile: eventsFile, IndexFiles: []string{indexFile},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(real, "in", "one.jpg.xmp")); err != nil || !strings.Contains(string(data), "new") {
+		t.Fatalf("sidecar = %q, %v", data, err)
+	}
+}
+
 func TestExportMetaRejectsSourceSymlinkEscape(t *testing.T) {
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
