@@ -164,6 +164,24 @@ func newSidecarGallery(t *testing.T) (*Gallery, string) {
 	return gallery, sourceDir
 }
 
+// The index still names the old folder when a tag comes before the first import.
+func TestASidecarIsWrittenBesideThePhotosThatMoved(t *testing.T) {
+	gallery, sourceDir := newSidecarGallery(t)
+	moved := t.TempDir()
+	writeFiles(t, moved, map[string]string{"one.jpg": "one"})
+	gallery.config.Sources[0].Dir = moved
+	if got := pushEvent(gallery, commentBody("c1", "comment", "the cake")).Code; got != http.StatusCreated {
+		t.Fatalf("push = %d", got)
+	}
+	gallery.waitSidecars()
+	if sidecar := string(readBytes(t, filepath.Join(moved, "one.jpg.xmp"))); !strings.Contains(sidecar, "the cake") {
+		t.Fatalf("sidecar = %q", sidecar)
+	}
+	if _, err := os.Stat(filepath.Join(sourceDir, "one.jpg.xmp")); !os.IsNotExist(err) {
+		t.Fatalf("a sidecar beside the old photos: %v", err)
+	}
+}
+
 func TestAcceptedEventsWriteTheSidecarEveryTime(t *testing.T) {
 	gallery, sourceDir := newSidecarGallery(t)
 	sidecar := filepath.Join(sourceDir, "one.jpg.xmp")

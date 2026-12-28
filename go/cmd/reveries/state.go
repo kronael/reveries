@@ -217,16 +217,16 @@ func (gallery *Gallery) waitSidecars() {
 }
 
 func (gallery *Gallery) writeSidecars(targets []string) {
-	indexFiles := gallery.config.indexFiles()
-	if len(indexFiles) == 0 {
+	if len(gallery.config.Sources) == 0 {
 		return
 	}
 	gallery.sourceMutex.Lock()
 	defer gallery.sourceMutex.Unlock()
-	roots, err := galleryexport.IndexRoots(indexFiles)
-	if err != nil {
-		gallery.errorf("write sidecars: %v", err)
-		return
+	// An index names the old folder until the first import after a move.
+	roots := map[string]string{}
+	for index := range gallery.config.Sources {
+		source := &gallery.config.Sources[index]
+		roots[source.name()] = source.Dir
 	}
 	generation := gallery.snapshot()
 	wanted := map[string]bool{}

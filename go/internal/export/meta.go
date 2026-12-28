@@ -78,7 +78,8 @@ func ExportMeta(options MetaOptions) (MetaResult, error) {
 // tags and its comments. In a sidecar that exists it changes only the tags and
 // comment lines of the gallery and keeps all other text. It writes over a sidecar the index does not know or
 // whose checksum changed, so the caller must be the only writer of the files.
-// It reports every file it could not write. The roots come from IndexRoots.
+// It reports every file it could not write. The roots hold the source folder of
+// every index name.
 func WriteEntry(roots map[string]string, raw []byte, source []events.Event, exiftool string) error {
 	var entry metadataEntry
 	if err := json.Unmarshal(raw, &entry); err != nil {
