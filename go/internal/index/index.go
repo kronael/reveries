@@ -1,6 +1,7 @@
 package index
 
 import (
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/sha1"
@@ -174,6 +175,13 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 			return Result{}, err
 		}
 		changes = checksumChanges(current.Data, entries, changes)
+	}
+	// Files are skipped as deleted when their disk goes away while it is read.
+	if !kept {
+		gone, err := unmounted(root, nil, current.Data)
+		if err != nil || gone {
+			return Result{}, fmt.Errorf("source %s went away while it was read: %w", directory, cmp.Or(err, fs.ErrNotExist))
+		}
 	}
 	unchanged := exists && current.Base == base && emptyChanges(changes)
 	if options.Journal != "" {

@@ -297,6 +297,32 @@ func TestASourceThatMovedKeepsItsEntries(t *testing.T) {
 	}
 }
 
+func TestADiskThatGoesAwayDuringAnImportLosesNothing(t *testing.T) {
+	first, second := t.TempDir(), filepath.Join(t.TempDir(), "photos")
+	filename := filepath.Join(t.TempDir(), "photos.idx")
+	writeFixture(t, filepath.Join(first, "one.jpg"), "one")
+	writeFixture(t, filepath.Join(second, "one.jpg"), "one")
+	if _, err := Update(context.Background(), first, filename, Options{Checksum: true}); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	_, err := Update(context.Background(), second, filename, Options{
+		Checksum: true, KeepKnown: true, Now: func() time.Time {
+			// The first call is for the walked file, the second for its checksum.
+			if calls++; calls == 2 {
+				if err := os.Rename(second, second+"-away"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return time.Now()
+		},
+	})
+	index, _, readErr := Read(filename)
+	if err == nil || readErr != nil || index.Base != first || len(index.Data) != 1 || index.Data[0].SHA1Sum == "" {
+		t.Fatalf("err = %v, %v, index = %+v", err, readErr, index)
+	}
+}
+
 func TestJournalApplyRejectsAnotherIndexAndPreservesInputs(t *testing.T) {
 	dir := t.TempDir()
 	first := filepath.Join(t.TempDir(), "first.idx")
