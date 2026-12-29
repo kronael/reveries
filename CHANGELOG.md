@@ -12,7 +12,7 @@ To move an existing gallery to this version, follow the
   Stories also works on search results.
 - TV remotes can navigate rows, the category strip and the photos of a list,
   such as a person's, with arrows. Escape goes back.
-- Home starts with On this day: photos from today's date in earlier years.
+- Browse starts with On this day: photos from today's date in earlier years.
   Similar groups matches by album or moment. Near-identical shots share one
   tile.
 - Search reads text in photos. Details shows the words it finds.
@@ -53,6 +53,9 @@ To move an existing gallery to this version, follow the
   signs in first and keeps the invite.
 - `clientSecretFile` of a sign-in provider names a file with the client secret,
   so the configuration holds no secret.
+- Admins see Invite people to these photos in the Actions of a folder, tag,
+  place, date or named person. It opens the invite form with that filter.
+- Put back in Trash returns photos to the folders they came from.
 - A folder directly in a source may be a link. Its photos stay while its disk is
   away.
 
@@ -61,6 +64,11 @@ To move an existing gallery to this version, follow the
 - A folder with a date at the start of its name reads as a name:
   `20240518_our-trip` is shown as "Our trip, 18 May 2024". Search finds it by
   its words too. The folder on the disk stays as it is.
+- In the forms for users and invites, All photos is a box to tick. An empty
+  filter is refused, so nobody gets every photo by accident.
+- A user with a filter sees no trips: photos they may not see also give a trip
+  its name. Raw answers and downloads leave out other people's tags and the
+  sidecar files for them too.
 - Texts are simpler. Errors say what to do next, Links in Admin names each photo
   by its folder and file, and people show by name. Tool labels is now Names under
   buttons, Debug is Advanced, Same moment is Select event and Show in all photos is Show
@@ -118,8 +126,9 @@ To move an existing gallery to this version, follow the
 - People is one grid of faces over all years, three in a row on a phone,
   instead of rows per year, everyone on one page. The server cuts small face pictures, about 10 KB
   each, so the page loads far less.
-- Every page but Home and the categories begins its bar with Back, then Home:
-  also the map, Similar and Plugins. A phone keeps Home in its bottom tabs. A
+- The gallery opens on Photos, with every photo you may see, also after joining
+  by an invite. Home is now Browse. Photos, Browse, Search and Settings stand in
+  the bar, on a phone at the bottom. Other pages begin their bar with Back. A
   person's bar has their face and their name, or Name this person.
 - On a filtered list, Stories moved into Actions, so a phone's bar has room
   for the title.

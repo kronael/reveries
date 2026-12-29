@@ -128,8 +128,8 @@ no history. Reload, and a phone that dropped the tab, keep the URL, the
 positions and the draft of the tab. Back from
 a direct viewer or slideshow link opens its list, from a slideshow of all
 photos, Photos. Back from a directly opened group opens its category: People for
-a person, Albums for a folder or tag, Trips, Places, Stories, and Photos for a
-date or Trash. A person link whose face is in another group now says so and
+a person, Albums for a folder or tag, Trips, Places, Stories, Years for a date,
+and Photos for Trash. A person link whose face is in another group now says so and
 offers Back to People. The Back button and Escape do the same.
 
 ### Slideshow
