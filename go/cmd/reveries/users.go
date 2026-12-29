@@ -14,6 +14,7 @@ import (
 
 	"github.com/kronael/reveries/go/internal/atomicfile"
 	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/server"
 	"gopkg.in/yaml.v3"
@@ -32,10 +33,27 @@ func tagOwner(name string) string {
 	return owner
 }
 
+// isLimited says whether a filter hides photos from the user.
+func (user *userConfig) isLimited() bool {
+	return user != nil && user.Filter != nil && strings.TrimSpace(*user.Filter) != ""
+}
+
+// canShowTag hides the personal tags of others. It hides trips from a limited
+// user, because the photos they may not see also give a trip its name.
 func (user *userConfig) canShowTag(name string) bool {
+	if kind, _ := browseTag(name); kind == "journey" && user.isLimited() {
+		return false
+	}
 	owner := tagOwner(name)
 	return owner == "" || user != nil &&
 		(owner == user.Username || slices.Contains(user.Follows, owner))
+}
+
+// canShowEvent keeps from a limited user the events of tags they may not see.
+func (user *userConfig) canShowEvent(event events.Event) bool {
+	return !user.isLimited() || !slices.ContainsFunc(event.Actions, func(action events.Action) bool {
+		return (action.Action == "addTag" || action.Action == "removeTag") && !user.canShowTag(action.Value)
+	})
 }
 
 type usersFile struct {

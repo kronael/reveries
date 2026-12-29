@@ -769,7 +769,15 @@ Anonymous viewers see shared tags. The owner is the username before the first
 `@user/person/child` tag stays an album tag and never names a People group.
 `GET /api/database.json`, `GET /api/events.json`, the event stream and MCP
 `search` carry every tag on visible photos. Following controls display, not
-query matching or access to tag data. Sidecar export preserves personal tag
+query matching or access to tag data.
+
+A user with a filter gets less beside their photos. Everywhere they miss the
+trips, because photos they may not see also give a trip its name and date. The
+raw answers above leave out `appliedEventIds` and the personal tags of people
+they do not follow. A download leaves out `.xmp` sidecars, which hold comments
+and every personal tag.
+
+Sidecar export preserves personal tag
 prefixes. A deleted user's tags keep their prefix and remain visible to
 followers, and the user may stay in a `follows` list. Check existing names with
 `tag ~ "@"` before assigning usernames.

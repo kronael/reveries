@@ -84,14 +84,6 @@ func everyShown(shown func(string) bool, ids []string) bool {
 	return true
 }
 
-func rawEntries(entries []*query.Entry) []any {
-	raws := make([]any, len(entries))
-	for index, entry := range entries {
-		raws[index] = entry.Raw
-	}
-	return raws
-}
-
 // sharedPage is what a /view path changes about the index page.
 type sharedPage struct {
 	// shared is false for a path that addresses no entry; the page then

@@ -88,6 +88,10 @@ func TestPersonalTagVisibility(t *testing.T) {
 		{&userConfig{Username: "bob", Follows: []string{"alice"}}, "@alice/summer", true},
 		{&userConfig{Username: "bob", Follows: []string{"Alice"}}, "@alice/summer", false},
 		{&userConfig{Username: "bob", Follows: []string{"deleted"}}, "@deleted/x", true},
+		{&userConfig{Username: "bob"}, "journey/trip/Monaco", true},
+		{&userConfig{Username: "bob", Filter: text(" ")}, "journey/trip/Monaco", true},
+		{&userConfig{Username: "bob", Filter: text("tag:beach")}, "journey/trip/Monaco", false},
+		{&userConfig{Username: "bob", Filter: text("tag:beach")}, "beach", true},
 	} {
 		if got := test.user.canShowTag(test.tag); got != test.want {
 			t.Errorf("%+v canShowTag(%q) = %v, want %v",

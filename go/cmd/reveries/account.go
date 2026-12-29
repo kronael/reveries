@@ -56,12 +56,14 @@ func (gallery *Gallery) isShareUser(request *http.Request) bool {
 	return found && user.Share != ""
 }
 
+// requestUser is the account behind request. A visitor without one has the
+// filter of the public.
 func (gallery *Gallery) requestUser(request *http.Request) (userConfig, bool) {
 	username := server.RequestUser(request.Context())
 	users := gallery.accessFor(request).users
 	index := userIndex(users, username)
 	if username == "" || index < 0 {
-		return userConfig{}, false
+		return userConfig{Filter: gallery.config.publicFilter()}, false
 	}
 	return users[index], true
 }

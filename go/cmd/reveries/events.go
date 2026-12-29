@@ -97,7 +97,10 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.R
 		return
 	}
 
-	database.Data = slices.DeleteFunc(database.Data, isPersonMergeEvent)
+	user, _ := gallery.requestUser(request)
+	database.Data = slices.DeleteFunc(database.Data, func(event events.Event) bool {
+		return isPersonMergeEvent(event) || !user.canShowEvent(event)
+	})
 	if gallery.accessFor(request).gated {
 		var ids []string
 		for _, event := range database.Data {
@@ -118,6 +121,7 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.R
 	}
 
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.Header().Set("Cache-Control", "no-store")
 	writer.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(writer).Encode(database)
 }
@@ -306,7 +310,8 @@ func (gallery *Gallery) streamVisible(request *http.Request, message []byte) (bo
 	if json.Unmarshal(message, &event) != nil || len(event.TargetIDs) == 0 {
 		return true, nil
 	}
-	if event.IsComment() && gallery.isShareUser(request) {
+	user, _ := gallery.requestUser(request)
+	if event.IsComment() && user.Share != "" || !user.canShowEvent(event) {
 		return false, nil
 	}
 	shown, err := gallery.visibility(request, gallery.snapshot(), event.TargetIDs)

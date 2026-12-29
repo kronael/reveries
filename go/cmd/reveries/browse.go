@@ -68,7 +68,7 @@ func browseEligible(metadata *entryMetadata, category string,
 	case "people":
 		return metadata.hasPerson || metadata.personObject || mergedPerson
 	case "trips":
-		return metadata.hasJourney
+		return metadata.hasJourney && !user.isLimited()
 	case "places":
 		return metadata.place != nil
 	}

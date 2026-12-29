@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/query"
@@ -82,6 +83,20 @@ func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 	return header, entries, nil
 }
 
+// shownEntry is the raw entry. A limited user gets it without the tags they may
+// not see and without the events behind it, which name photos that the filter
+// hides.
+func shownEntry(entry *query.Entry, user *userConfig) (json.RawMessage, error) {
+	if !user.isLimited() {
+		return entry.Raw, nil
+	}
+	tags := slices.DeleteFunc(stringValues(entry.Fields["tags"]), func(tag string) bool { return !user.canShowTag(tag) })
+	if len(tags) == 0 {
+		return entry.RawWith(nil, "appliedEventIds", "tags")
+	}
+	return entry.RawWith(map[string]any{"tags": tags}, "appliedEventIds")
+}
+
 func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http.Request) {
 	generation := gallery.snapshot()
 
@@ -110,25 +125,32 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 			"Failed to filter database with query '"+display+"': Error: "+err.Error())
 		return
 	}
-	entries := rawEntries(selected)
-
 	params := request.URL.Query()
 	_, hasOffset := params["offset"]
 	_, hasLimit := params["limit"]
 	paginated := hasOffset || hasLimit
-	offset, limit := 0, len(entries)
+	offset, limit := 0, len(selected)
 	if paginated {
 		if offset, err = pageParameter(params, "offset", 0, 0, 0); err != nil {
 			writeError(writer, http.StatusBadRequest, err.Error())
 			return
 		}
-		if limit, err = pageParameter(params, "limit", len(entries), 1, 0); err != nil {
+		if limit, err = pageParameter(params, "limit", len(selected), 1, 0); err != nil {
 			writeError(writer, http.StatusBadRequest, err.Error())
 			return
 		}
-		start := min(offset, len(entries))
-		end := start + min(limit, len(entries)-start)
-		entries = entries[start:end]
+		start := min(offset, len(selected))
+		end := start + min(limit, len(selected)-start)
+		selected = selected[start:end]
+	}
+
+	user, _ := gallery.requestUser(request)
+	entries := make([]any, len(selected))
+	for index, entry := range selected {
+		if entries[index], err = shownEntry(entry, &user); err != nil {
+			writeError(writer, http.StatusInternalServerError, "Could not render the database")
+			return
+		}
 	}
 
 	body := server.DatabaseResponseBody(generation.header, entries, offset, limit, paginated)

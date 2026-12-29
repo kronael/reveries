@@ -64,6 +64,7 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
 		return
 	}
+	user, _ := gallery.requestUser(request)
 	names := map[string]bool{}
 	var members []zipMember
 	var missing []string
@@ -76,6 +77,9 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 					continue
 				}
 				filename := stringValue(file["filename"], "")
+				if user.isLimited() && isSidecar(filename) {
+					continue
+				}
 				handle, info, err := server.OpenRegularFileInRoot(galleryindex.Folder(source.Dir, filename))
 				if err == nil {
 					err = handle.Close()

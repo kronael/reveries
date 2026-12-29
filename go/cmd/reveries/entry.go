@@ -50,6 +50,9 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		}
 	}
 	user, _ := gallery.requestUser(request)
+	if user.isLimited() {
+		delete(fields, "appliedEventIds")
+	}
 	tags := []tagQuery{}
 	names := []string{}
 	for _, tag := range generation.metadata[entries[0]].tags {

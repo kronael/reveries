@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/events"
@@ -89,15 +90,36 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 
 // WithFiles is the entry with other files, in its fields and its raw bytes.
 func (entry *Entry) WithFiles(files []any) (*Entry, error) {
-	data, err := json.Marshal(map[string]any{"files": files})
-	if err != nil {
-		return nil, err
-	}
-	raw, err := mergeEventFields(entry.Raw, data)
+	raw, err := entry.RawWith(map[string]any{"files": files})
 	if err != nil {
 		return nil, err
 	}
 	return DecodeEntry(raw)
+}
+
+// RawWith is the raw entry with the fields of set and without those of drop.
+func (entry *Entry) RawWith(set map[string]any, drop ...string) (json.RawMessage, error) {
+	raw := entry.Raw
+	if len(set) > 0 {
+		data, err := json.Marshal(set)
+		if err != nil {
+			return nil, err
+		}
+		if raw, err = mergeEventFields(raw, data); err != nil {
+			return nil, err
+		}
+	}
+	if len(drop) == 0 {
+		return raw, nil
+	}
+	object, err := decodeOrderedObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	object.Properties = slices.DeleteFunc(object.Properties, func(property common.Property) bool {
+		return slices.Contains(drop, property.Name)
+	})
+	return json.Marshal(object)
 }
 
 func mergeEventFields(raw json.RawMessage, projected []byte) (json.RawMessage, error) {

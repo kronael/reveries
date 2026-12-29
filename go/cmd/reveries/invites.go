@@ -105,7 +105,7 @@ func (invite inviteConfig) adds(user userConfig) bool {
 }
 
 func (invite inviteConfig) addsPhotos(user userConfig) bool {
-	if user.Filter == nil || strings.TrimSpace(*user.Filter) == "" {
+	if !user.isLimited() {
 		return false
 	}
 	if invite.Filter == nil {

@@ -2,12 +2,17 @@ package main
 
 import (
 	"net/http"
+	"path"
 	"strings"
 
 	galleryindex "github.com/kronael/reveries/go/internal/index"
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 )
+
+// isSidecar finds the file that holds the comments and every tag of a photo,
+// also the personal ones. A limited user gets the photo without it.
+func isSidecar(filename string) bool { return strings.EqualFold(path.Ext(filename), ".xmp") }
 
 func (gallery *Gallery) handleSources(
 	writer http.ResponseWriter,
@@ -45,7 +50,8 @@ func (gallery *Gallery) handleSources(
 		writeError(writer, http.StatusInternalServerError, "Could not check access")
 		return
 	}
-	if !shown(id) {
+	user, _ := gallery.requestUser(request)
+	if !shown(id) || user.isLimited() && isSidecar(filename) {
 		writeError(writer, http.StatusNotFound, "File not found")
 		return
 	}
