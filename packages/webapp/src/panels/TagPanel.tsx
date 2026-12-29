@@ -53,7 +53,7 @@ export function TagPanel() {
     </form>
     {user && <><label className="personal-tags"><input type="checkbox" checked={personalTags}
       onChange={event => setPersonalTags(event.target.checked)} /> Add to my tags</label>
-    <small>These tags carry your name. Others find them in Settings, under Users.</small></>}
+    <small>Keeps your tags out of everybody's albums. Others can turn them on in Settings, under Users.</small></>}
     {savedHere && <p role="status">{tagName(saved.actions[0].value)} {saved.actions[0].action === 'addTag'
       ? 'added to' : 'removed from'} {plural(saved.targetIds.length, 'photo')}.</p>}
     {!!chips.length && <section><h3>Not saved yet</h3><div className="chips">{chips.map(chip => {

@@ -70,6 +70,10 @@ func listTitle(text string, parsed *query.Node) string {
 		if label == "" || len(terms) > 1 && term.Type != "paren" {
 			return text
 		}
+		// "Our trip, 18 May 2024" says 2024 already.
+		if len(labels) == 1 && strings.Contains(label+" /", " "+labels[0]+" /") {
+			labels = nil
+		}
 		labels = append(labels, label)
 	}
 	return strings.Join(labels, " · ")

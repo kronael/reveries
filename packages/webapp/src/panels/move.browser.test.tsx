@@ -49,12 +49,12 @@ describe('moving a selection', () => {
     await findTile('noon')
     await menuAction('Select photos')
     await userEvent.click(check('noon')!)
-    await userEvent.click(screen.getByRole('button', {name: 'Select whole event'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Select event'}))
     expect(status()).toBe('2 selected')
     return moves
   }
   const open = async () => {
-    await userEvent.click(screen.getByRole('button', {name: 'Move'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Move or delete'}))
     return within(await screen.findByRole('complementary', {name: 'Move panel'}))
   }
 
@@ -89,7 +89,7 @@ describe('moving a selection', () => {
 
   it('offers neither Move nor Trash to anyone else', async () => {
     await select(false)
-    expect(screen.queryByRole('button', {name: 'Move'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Move or delete'})).toBeNull()
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
     expect(screen.queryByRole('button', {name: 'Trash'})).toBeNull()
@@ -100,14 +100,14 @@ describe('moving a selection', () => {
       sources: [{indexName: 'Camera roll', downloadable: true}]}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'gone', inTrash: true, deletedAfter: '2027-06-22',
       comments: [{id: 'c1', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true}]}))))
-    // A query makes Show in all photos possible; one that is not Trash leaves the tools to the entry.
+    // A query makes Show photos around this time possible; one that is not Trash leaves the tools to the entry.
     renderGallery('/view/gone?q=sea')
     const tools = within(await screen.findByRole('toolbar', {name: 'Tools'}))
     expect(await tools.findByRole('button', {name: 'Details, 1 comment'})).toBeTruthy()
     expect(tools.queryByRole('link', {name: 'Download'})).toBeNull()
     expect(screen.getByText('the cake')).toBeTruthy()
     expect(screen.getByText(/^Will be deleted after 22 .*2027$/)).toBeTruthy()
-    for (const name of ['Share', 'Edit tags', 'Similar', 'Delete', 'Show in all photos'])
+    for (const name of ['Share', 'Edit tags', 'Similar', 'Delete', 'Show photos around this time'])
       expect(screen.queryByRole('button', {name})).toBeNull()
     expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
     expect(screen.queryByRole('textbox', {name: 'Add a comment'})).toBeNull()
@@ -133,11 +133,11 @@ describe('moving a selection', () => {
       sources: [{indexName: 'Camera roll', downloadable: true}]}
     renderGallery('/photos?q=path%3A%22Trash%22')
     await menuAction('Select photos')
-    expect(screen.queryByText(/you move to Trash/)).toBeNull()
+    expect(screen.queryByText(/are deleted after/)).toBeNull()
     await userEvent.click(await findTile('mine'))
     for (const name of ['Edit tags', 'Download'])
       expect(screen.getByRole('button', {name})).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', {name: 'Move'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Move or delete'}))
     const panel = within(await screen.findByRole('complementary', {name: 'Move panel'}))
     expect(panel.getByRole('button', {name: 'Trash'})).toBeTruthy()
   })
@@ -147,7 +147,7 @@ describe('moving a selection', () => {
       user: {username: 'anna', admin: true, move: true, trashDays: 180}}
     renderGallery('/photos?q=path%3A%22Trash%22')
     expect(await screen.findByText('Trash is empty.')).toBeTruthy()
-    expect(screen.getByText('Photos you move to Trash are deleted after 180 days.')).toBeTruthy()
+    expect(screen.getByText('Photos here are deleted after 180 days. To keep one, select it and move it to a folder.')).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Clear search'})).toBeNull()
   })
 

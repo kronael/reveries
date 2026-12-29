@@ -1,6 +1,6 @@
 import { href } from '../history'
 import { useAppContext } from '../AppContext'
-import { formatDay, formatDayTime, humanizeBytes, humanizeDuration, tagName } from '../utils/format'
+import { caption, formatDay, formatDayTime, humanizeBytes, humanizeDuration, tagName } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Comments } from './Comments'
 import { faceLabel } from './face-label'
@@ -21,13 +21,13 @@ export function Details() {
     entry.ShutterSpeedRaw && !/^unknown$/i.test(entry.ShutterSpeedRaw) ? `Shutter ${entry.ShutterSpeedRaw}` : '',
     entry.focalLength && entry.focalLength > 0 ? `Focal length ${entry.focalLength}` : ''].filter(Boolean)
   return <div className="details">
-    {entry.description && <p>{entry.description}</p>}
+    {caption(entry) && <p>{caption(entry)}</p>}
     <Comments key={entry.id} entry={entry} />
     {dayPath
       ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
     {entry.deletedAfter && <p>Will be deleted after {formatDay(`${entry.deletedAfter}T12:00`)}</p>}
-    {route.query && !entry.inTrash && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
+    {route.query && !entry.inTrash && <button onClick={() => go(viewerPath(entry.id, ''))}>Show photos around this time</button>}
     {place && <p>{place}</p>}
     {hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({
       lat: String(entry.latitude), lng: String(entry.longitude), zoom: '14', q: route.query,

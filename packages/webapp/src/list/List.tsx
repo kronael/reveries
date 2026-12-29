@@ -48,7 +48,7 @@ export function List() {
       <button onClick={() => void reset(page.offset)}>Retry</button></div>}
     {loading && !seeking && <p role="status" className="loading">Loading photos…</p>}
     {trash && !!user?.trashDays && <p className="search-notice">
-      Photos you move to Trash are deleted after {user.trashDays} days.</p>}
+      Photos here are deleted after {user.trashDays} days. To keep one, select it and move it to a folder.</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
       <p>{trash ? 'Trash is empty.' : missingPerson ? 'The gallery sorted the faces again. Look for this person in People.' : route.query ? route.home ? 'No photos found.' : 'There are no photos here.' : 'No photos yet.'}</p>

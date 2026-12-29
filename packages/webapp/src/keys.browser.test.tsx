@@ -34,7 +34,7 @@ const labels = {
   list: ['Close, then back', ...common.slice(1), 'Move between pictures'],
   viewer: ['Close, then back to the photo, then back', 'Show or hide shortcuts', 'Play slideshow',
     'Previous photo. Ctrl goes 10 back, Ctrl+Shift 100', 'Next photo. Ctrl goes 10 on, Ctrl+Shift 100',
-    'First photo', 'Last photo', 'Details', 'Similar photos', 'Show on map', 'Show in all photos', 'Show or hide the buttons'],
+    'First photo', 'Last photo', 'Details', 'Similar photos', 'Show on map', 'Show photos around this time', 'Show or hide the buttons'],
   play: ['Close, then leave the slideshow', 'Show or hide shortcuts', 'Pause or play', 'Previous photo', 'Next photo'],
 }
 
@@ -154,7 +154,7 @@ describe('keys', () => {
     blur()
     await userEvent.keyboard('?')
     await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo, then back',
-      'Show or hide shortcuts', 'Details', 'Similar photos', 'Show on map', 'Show in all photos', 'Show or hide the buttons']))
+      'Show or hide shortcuts', 'Details', 'Similar photos', 'Show on map', 'Show photos around this time', 'Show or hide the buttons']))
   })
 
   it('lists no Play slideshow on Plugins', async () => {
@@ -169,7 +169,7 @@ describe('keys', () => {
     'finds the %s button on the %s screen', async (name, screenName) => {
       open(screenName)
       await ready[screenName]()
-      expect(await screen.findByRole('button', {name, hidden: true})).toBeTruthy()
+      expect(await screen.findByRole('button', {name: new RegExp(`^${name}`), hidden: true})).toBeTruthy()
     })
 
   it('toggles the slideshow on MediaPlayPause', async () => {

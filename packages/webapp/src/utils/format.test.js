@@ -57,14 +57,14 @@ test('sizes put a space before the unit', () => {
   assert.equal(humanizeBytes(943718), '0.9 MB')
 })
 
-/** Mixed results count items; a result of one kind keeps its noun. */
-test('a mixed page counts items', () => {
+/** Only a complete list of videos says videos. */
+test('a count says photos, or videos', () => {
   const page = (total, ...types) => ({total, items: types.map(type => ({type}))})
   assert.equal(countLabel(page(1, 'video')), '1 video')
   assert.equal(countLabel(page(2, 'video', 'video')), '2 videos')
-  assert.equal(countLabel(page(2, 'video', 'image')), '2 items')
-  assert.equal(countLabel(page(5, 'video')), '5 items')
-  assert.equal(countLabel(page(5, 'image')), '5 items')
+  assert.equal(countLabel(page(2, 'video', 'image')), '2 photos')
+  assert.equal(countLabel(page(5, 'video')), '5 photos')
+  assert.equal(countLabel(page(5, 'image')), '5 photos')
   assert.equal(countLabel(page(2, 'image', 'image')), '2 photos')
   assert.equal(countLabel(page(0)), '0 photos')
 })

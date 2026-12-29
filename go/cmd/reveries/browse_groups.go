@@ -266,6 +266,20 @@ func sortedBrowseGroups(groups map[string]*browseGroup) []browseGroup {
 			return below.Count == row.Count && strings.HasPrefix(below.Key, row.Key+"/")
 		})
 	})
+	// A folder stands right before the folders inside it, so they take its date.
+	newest := map[string]string{}
+	for _, row := range rows {
+		if row.Kind == "folder" {
+			newest[row.Key] = row.newest
+		}
+	}
+	for index := range rows {
+		row := &rows[index]
+		for end := strings.LastIndexByte(row.Key, '/'); row.Kind == "folder" && end >= 0; {
+			row.newest = max(row.newest, newest[row.Key[:end]])
+			end = strings.LastIndexByte(row.Key[:end], '/')
+		}
+	}
 	slices.SortFunc(rows, func(left, right browseGroup) int {
 		if left.Kind == "all" && right.Kind != "all" {
 			return -1

@@ -39,7 +39,7 @@ export const findTile = (id: string) => vi.waitFor(() => {
   return button
 })
 
-export async function menuAction(name: string) {
+export async function menuAction(name: string | RegExp) {
   const actions = screen.queryByRole('button', {name: 'Actions'})
   if (actions) await userEvent.click(actions)
   await userEvent.click(await screen.findByRole('button', {name}))

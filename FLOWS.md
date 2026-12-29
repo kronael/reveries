@@ -75,7 +75,7 @@ to all their photos, and a tap on a name changes it on all of them. Other
 photos of their face group inherit the name.
 See [how names and merges work](ARCHITECTURE.md#names-and-merges).
 
-Open Details, write in Add a comment and choose Post. The newest comment
+Choose Comment under the photo, write in Add a comment and choose Post. The newest comment
 appears first. An unsent draft stays with its photo until reload. To remove
 your own comment, choose Delete and confirm.
 
@@ -87,10 +87,10 @@ display. It leaves extraction and permissions alone.
 ### Move, hide or delete
 
 Admins can move originals on writable sources. Select a photo from an
-event. Select whole event extends the selection both ways through loaded photos
+event. Select event extends the selection both ways through loaded photos
 as long as each gap is at most four hours.
 
-Choose Move and pick a folder with photos, or edit the suggested earliest
+Choose Move or delete and pick a folder with photos, or edit the suggested earliest
 date and choose New folder. The bar confirms the count and destination.
 You can select the next event immediately. A refusal keeps the selection
 and explains the problem. See [which files move together](ARCHITECTURE.md#move-renames-originals-inside-one-source).
@@ -99,7 +99,7 @@ To hide photos from everyone except admins, add `hidden` in Edit tags.
 This also hides them from album and public photo links. A member can add
 the tag but loses sight of the photo. Ask an admin to remove it.
 
-To delete photos, choose Move, then Trash. Check the deletion date in
+To delete photos, choose Move or delete, then Trash. Check the deletion date in
 Details. After 180 days the server deletes them for good. To keep them or
 download them, open Settings, choose Trash and
 move them back into a folder before that date.

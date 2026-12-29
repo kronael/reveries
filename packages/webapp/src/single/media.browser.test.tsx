@@ -146,7 +146,7 @@ describe('media elements', () => {
       {gender: 'female', age: 22.3, descriptorModel: 'face-api'},
     ], tagQueries: [{name: 'summer trip', query: 'tag:"summer trip"'}, {name: 'unrepresentable', error: 'cannot quote tag'}]}))))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     expect(screen.queryByText('Face')).toBeNull()
     expect(screen.queryByText('female (~22y)')).toBeNull()
     expect(screen.queryByText(/Faces and objects/)).toBeNull()
@@ -206,7 +206,7 @@ describe('media elements', () => {
   it('RV168: shows zero latitude and longitude with a map action', async () => {
     seedViewer()
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     const button = await screen.findByRole('button', {name: 'Show on map'})
     await userEvent.click(button)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
@@ -231,7 +231,7 @@ describe('media elements', () => {
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
-    await menuAction('Details')
+    await menuAction(/^Details/)
     await waitFor(() => expect(document.querySelector('.viewer')!.hasAttribute('data-details')).toBe(true))
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}')
@@ -329,7 +329,7 @@ describe('media elements', () => {
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', date: 'not-a-date'}))))
     renderGallery('/view/one')
     expect(await screen.findByText('not-a-date · 1 of 1')).toBeTruthy()
-    await menuAction('Details')
+    await menuAction(/^Details/)
     expect(await screen.findByRole('link', {name: 'not-a-date'})).toBeTruthy()
   })
 
@@ -337,7 +337,7 @@ describe('media elements', () => {
     seedViewer()
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', dayQuery: undefined}))))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     expect(await screen.findByText('Sat, 1 June 2024 at 12:00')).toBeTruthy()
     expect(screen.queryByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})).toBeNull()
   })
@@ -356,7 +356,7 @@ describe('media elements', () => {
       return status === 201 ? new HttpResponse(null, {status}) : HttpResponse.json({error: {message: 'Disk full'}}, {status})
     }))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction('Details, 2 comments')
     const section = await screen.findByRole('region', {name: 'Comments'})
     expect(within(section).getAllByRole('article').map(row => row.textContent)).toEqual(
       ['niceGuest · 3 June 2024', 'the cakeAna · 2 June 2024Delete'])
@@ -401,7 +401,7 @@ describe('media elements', () => {
         return new HttpResponse(null, {status: 201})
       }))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     const field = await screen.findByRole('textbox', {name: 'Add a comment'})
     await userEvent.fill(field, 'my draft')
     const before = entries
@@ -495,7 +495,7 @@ describe('media elements', () => {
     seedViewer()
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', city: 'Brno'}))))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     expect(await screen.findByText('Brno')).toBeTruthy()
   })
 
@@ -504,7 +504,7 @@ describe('media elements', () => {
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
       files: [{index: 'Camera roll', filename: 'Trips/Summer image.jpg', size: 468787, type: 'image'}]}))))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     const day = await screen.findByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     expect(screen.getByText('Summer image.jpg · 457.8 KB').getAttribute('title')).toBe('Trips/Summer image.jpg')
     await userEvent.click(day)
@@ -695,7 +695,7 @@ describe('viewer details column', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(viewer().scrollTop).toBe(0))
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     await waitFor(() => expect(viewer().scrollTop).toBe(96))
     expect(screen.queryByRole('complementary')).toBeNull()
     await userEvent.keyboard('{Escape}')
@@ -737,7 +737,7 @@ describe('viewer details column', () => {
   it('keeps the scroll position on Next and Previous', async () => {
     seedViewer()
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     await waitFor(() => expect(viewer().scrollTop).toBe(96))
     await resized()
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
@@ -771,7 +771,7 @@ it('opens the person of a face that belongs to one and searches any other face',
   worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
     faces: [{descriptorModel: 'face-api'}, {descriptorModel: 'face-api'}], personFaces: [1]}))))
   renderGallery('/view/one')
-  await menuAction('Details')
+  await menuAction(/^Details/)
   await screen.findByRole('button', {name: 'Find photos with this face'})
   await userEvent.click(screen.getByRole('button', {name: 'Open this person'}))
   await waitFor(() => expect(new URL(screen.getByLabelText('Current URL').textContent!, location.href)

@@ -156,7 +156,8 @@ past 45% of screen height, 75% on phones. On Home they take the height they
 need and the rows below make way.
 
 Use locally bundled Source Sans 3 at 16 px for body text and 14 px for
-counts. Write “1 photo” or “203 photos”. Keep the same colour and photo
+counts. Write “1 photo” or “203 photos”. A video counts as a photo, except
+in a list of videos alone. Keep the same colour and photo
 size regardless of count.
 
 `Intl.DateTimeFormat` uses `en-GB` in every locale. The viewer, slideshow and tile names

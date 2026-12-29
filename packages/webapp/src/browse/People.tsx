@@ -49,7 +49,7 @@ export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
       {people.map(person => {
         const marked = !!selected?.some(row => row.key === person.key)
         const Card = selected ? 'button' : 'a'
-        const [number, noun] = plural(person.count, 'item').split(' ')
+        const [number, noun] = plural(person.count, 'photo').split(' ')
         return <Card key={person.key} className="group-card" {...selected ? {
           'data-group': person.key, 'aria-pressed': marked, disabled: !marked && selected.length === 2,
           onClick: () => merge.selectPerson(person),

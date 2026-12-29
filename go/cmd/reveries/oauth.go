@@ -264,8 +264,8 @@ func (gallery *Gallery) refuseInvite(writer http.ResponseWriter, linked bool) {
 	setInviteHeaders(writer)
 	data := pages.DeniedData{
 		AssetBase: gallery.publicBase(),
-		Title:     "This invite no longer works",
-		Hint:      "Ask the person who sent it for a new one. If you joined already, go to the gallery and sign in.",
+		Title:     "This invite is used up or has ended",
+		Hint:      "If you joined already, go to the gallery and sign in. If not, ask the person who sent it for a new one.",
 		Back:      gallery.publicBase(),
 	}
 	if linked {

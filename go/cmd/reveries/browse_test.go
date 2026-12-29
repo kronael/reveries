@@ -895,6 +895,23 @@ func TestBrowseSectionDropsAllPhotosForOneFolderOfTheSameCount(t *testing.T) {
 	}
 }
 
+func TestBrowseFolderStandsBeforeTheFoldersInsideIt(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-06-01","files":[{"filename":"Trips/lake/boat/a.jpg"}]`,
+		`"date":"2024-06-02","files":[{"filename":"Trips/lake/b.jpg"}]`,
+		`"date":"2024-06-03","tags":["sun"],"files":[{"filename":"Cars/c.jpg"}]`,
+		`"date":"2024-06-04","files":[{"filename":"Trips/d.jpg"}]`)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024", &page)
+	titles := []string{}
+	for _, group := range page.Groups {
+		titles = append(titles, group.Title)
+	}
+	if want := []string{"Cars", "sun", "Trips", "Trips/lake", "Trips/lake/boat"}; !slices.Equal(titles, want) {
+		t.Fatalf("groups = %v, want %v", titles, want)
+	}
+}
+
 func TestBrowseGroupsShowUpToFourNewestStillCovers(t *testing.T) {
 	for count := range 6 {
 		entries := []string{}

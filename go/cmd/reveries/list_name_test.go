@@ -19,6 +19,8 @@ func TestListNameReportsAuthoredOrderOffset(t *testing.T) {
 func TestListNameTitles(t *testing.T) {
 	for _, row := range [][2]string{
 		{`(year:2026) (path:"cars")`, "2026 · Folder cars"},
+		{`(year:2024) (path:"20240518_our-trip/lake")`, "Our trip, 18 May 2024 / lake"},
+		{`(year:2026) (path:"20240518_our-trip")`, "2026 · Our trip, 18 May 2024"},
 		{"tag:holiday", "Tag holiday"},
 		{`tag:"@babi/Zahrada"`, "Tag Zahrada · babi"},
 		{"path = 'Trips/Summer'", "Folder Trips/Summer"},

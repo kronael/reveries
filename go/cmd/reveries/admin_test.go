@@ -739,7 +739,7 @@ func TestAdminTableKeepsItsRowNamesWhileScrolling(t *testing.T) {
 	}
 }
 
-func TestAccessTextNamesTheMediaOnlyWhenItIsOneKind(t *testing.T) {
+func TestAccessTextSaysPhotosUnlessAllAreVideos(t *testing.T) {
 	entry := func(kind string) *query.Entry { return &query.Entry{Fields: map[string]any{"type": kind}} }
 	images, clip := entry("image"), entry("video")
 	generation := &galleryGeneration{metadata: map[*query.Entry]*entryMetadata{
@@ -750,7 +750,7 @@ func TestAccessTextNamesTheMediaOnlyWhenItIsOneKind(t *testing.T) {
 		want    string
 	}{
 		{nil, "0 photos"}, {[]*query.Entry{images}, "1 photo"}, {[]*query.Entry{clip}, "1 video"},
-		{[]*query.Entry{clip, clip}, "2 videos"}, {[]*query.Entry{images, clip}, "2 items"},
+		{[]*query.Entry{clip, clip}, "2 videos"}, {[]*query.Entry{images, clip}, "2 photos"},
 	} {
 		if got := accessText(generation, test.entries); got != test.want {
 			t.Errorf("accessText = %q, want %q", got, test.want)

@@ -25,7 +25,7 @@ async function action(page, name) {
 }
 
 async function details(page) {
-  await action(page, 'Details')
+  await page.getByRole('button', { name: /^Details/ }).click()
   await expect(page.locator('.viewer')).toHaveAttribute('data-details')
 }
 
@@ -142,7 +142,7 @@ if (process.env.DEMO_PHASE === 'restart') {
       await categories.getByRole('button', { name: 'Albums', exact: true }).click()
       const folder = page.locator('[data-group="folder:family/beach"]')
       await expect(folder).toContainText('family/beach')
-      await expect(folder).toContainText('2 items')
+      await expect(folder).toContainText('2 photos')
       await folder.click()
       await expect(page.locator('.page-title')).toContainText('family/beach')
       await expect(photo(page, 'family/beach/wenduine.jpg')).toBeVisible()

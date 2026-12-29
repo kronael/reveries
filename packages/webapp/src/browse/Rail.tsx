@@ -167,7 +167,7 @@ export function Rail({category, section, active, restoreFocus}: RailProps) {
         </label>}
       </> : <>
         <h2>{title}</h2>
-        {!/^years:\d/.test(`${category}:${section.key}`) && <span>{plural(section.count, 'item')}</span>}
+        {!/^years:\d/.test(`${category}:${section.key}`) && <span>{plural(section.count, 'photo')}</span>}
         {(similar || category === 'stories') && <a href={href(photosPath(section.query))}
           aria-label={`Open all ${section.count} from ${title}`}
           onClick={event => { event.preventDefault(); go(photosPath(section.query)) }}>Open all</a>}
@@ -198,7 +198,7 @@ export function Rail({category, section, active, restoreFocus}: RailProps) {
               src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>
           {!photo && <><strong>{name}</strong>{' '}
             <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
-              {plural(group.count, 'item')}</small></>}
+              {plural(group.count, 'photo')}</small></>}
         </a>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />

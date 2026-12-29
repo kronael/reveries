@@ -64,8 +64,9 @@ small { font-size: 14px; }
 .gallery-bar button, .gallery-bar input, .panel-heading button, .empty-state button, .primary {
   min-height: 48px; min-width: 48px;
 }
-.selection-actions { min-width: 0; flex: 1; padding-inline: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.gallery-bar .selection-actions > button:last-child { color: var(--accent); font-weight: 600; }
+.selection-actions { min-width: 0; flex: 1; padding-inline: 12px; }
+.selection-actions, .selection-actions > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gallery-bar .selection-actions > :first-child > :last-child { color: var(--accent); font-weight: 600; }
 .menu { position: relative; flex-shrink: 0; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .menu-actions {
@@ -275,7 +276,9 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   border-color: var(--line); font-size: 20px;
 }
 @media (max-width: 767px) {
-  .selection-actions { justify-content: space-between; gap: 0 12px; }
+  .selection-actions > div { width: 100%; justify-content: space-between; gap: 0 12px; }
+  .selection-actions > :first-child { flex-wrap: nowrap; }
+  .selection-actions span { flex: 1; }
   .selection-actions button { padding-inline: 0; }
   .panel {
     position: absolute; bottom: 0; width: 100%; height: 50dvh; max-height: 100%;

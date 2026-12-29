@@ -3,7 +3,7 @@
 <header class="page-heading">
   <h1>Account</h1>
   <div class="account-actions">
-    <a href="{{.AssetBase}}">Back to gallery</a>
+    <a class="button primary" href="{{.AssetBase}}">Open the gallery</a>
     {{if .Admin}}<a href="../admin/">Admin</a>{{end}}
     {{if .SignOut}}<form method="post" action="logout">
       <button type="submit">Sign out</button>
@@ -14,7 +14,6 @@
 <section>
   <h2>{{or .Name .Username}}{{if .Admin}} <small>admin</small>{{end}}</h2>
   {{if .Preview}}<img src="{{.Preview}}" alt="Your picture">{{end}}
-  <p>Username: {{.Username}}</p>
   {{range .Links}}<p>{{.Label}} sign-in: {{if .Linked}}on{{else}}off{{end}}</p>
   {{end}}
 </section>
@@ -29,7 +28,7 @@
   <h2 id="name">Name</h2>
   <form method="post" action="account">
     <input name="name" value="{{.Name}}" autocomplete="name" aria-labelledby="name">
-    <button class="primary" type="submit">Save name</button>
+    <button type="submit">Save name</button>
   </form>
 </section>
 <section>
@@ -67,6 +66,7 @@
 </section>
 <details class="account-password"{{if .Error}} open{{end}}>
   <summary>{{if .HasPassword}}Change password{{else}}Set a password{{end}}</summary>
+  <p class="note">You sign in with this password and your username: {{.Username}}</p>
   <form method="post" action="password">
     {{if .HasPassword}}<label>Current password<input type="password" name="current" required autocomplete="current-password"></label>{{end}}
     <label>New password<input type="password" name="password" required autocomplete="new-password"></label>

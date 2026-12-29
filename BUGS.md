@@ -1,15 +1,5 @@
 ## Open
 
-### RV276 — A tag with `face:` in its name sends Back to People (2026-12-29)
-
-Open `/photos?q=tag%3A%22notes%20about%20face%3A%20paint%22` directly and
-choose Back. It opens People where it should open Albums. An empty list
-for this tag also shows the message for a missing person. The browser's
-`isPersonQuery` in `packages/webapp/src/routes.ts` matches inside quotes.
-
-- **Severity** low
-- **Status** open
-
 ### RV275 — Move offers a linked folder and then refuses it (2026-12-29)
 
 The list of folders comes from the photos, so it holds linked folders. Move into

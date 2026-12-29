@@ -116,7 +116,7 @@ export const rows: Row[] = [
   {keys: ['i'], label: 'Details', screen: 'viewer', button: 'Details'},
   {keys: ['s'], label: 'Similar photos', screen: 'viewer', when: app => !app.fullEntry?.inTrash, button: 'Similar'},
   {keys: ['m'], label: 'Show on map', screen: 'viewer', run: showMap},
-  {keys: ['c'], label: 'Show in all photos', screen: 'viewer', when: app => !app.fullEntry?.inTrash,
+  {keys: ['c'], label: 'Show photos around this time', screen: 'viewer', when: app => !app.fullEntry?.inTrash,
     run: app => app.go(viewerPath(app.route.id, ''))},
   {keys: ['t'], label: 'Show or hide the buttons', screen: 'viewer', run: app => app.setChrome(!app.chrome)},
   {keys: ['Space', 'MediaPlayPause'], label: 'Pause or play', screen: 'play',

@@ -39,12 +39,14 @@ const englishPlural = new Intl.PluralRules('en')
 export const plural = (count: number, noun: string) =>
   `${count.toLocaleString()} ${englishPlural.select(count) === 'one' ? noun : `${noun}s`}`
 
-/** Only a complete page of one kind says photos or videos; anything else says items. */
+/** A list whose every item is a video says videos; photos is the word for any other. */
 export function countLabel(page: Page) {
-  const complete = page.items.length === page.total
-  const kind = (type: string) => complete && page.items.every(item => item.type === type)
-  return plural(page.total, !page.total || kind('image') ? 'photo' : kind('video') ? 'video' : 'item')
+  const videos = page.total > 0 && page.items.length === page.total && page.items.every(item => item.type === 'video')
+  return plural(page.total, videos ? 'video' : 'photo')
 }
+
+/** What a person wrote about a photo; an old camera writes its own name there. */
+export const caption = ({description = ''}: {description?: string}) => / DIGITAL CAMERA$/.test(description) ? '' : description
 
 /** How people read a tag: a trip or a person by its name, a user's own tag with the user. */
 export function tagName(tag: string) {

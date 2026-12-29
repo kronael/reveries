@@ -6,7 +6,7 @@ import type { Entry } from '../api/models'
 import { Icon } from '../navbar/Icon'
 import { NavBar } from '../navbar/NavBar'
 import { viewerPath } from '../routes'
-import { formatDay } from '../utils/format'
+import { caption, formatDay } from '../utils/format'
 import { getLowerPreviewUrl } from '../utils/preview'
 import { cancel, isMotionAllowed } from '../graphics/transition'
 import { drift, run } from './effects'
@@ -157,7 +157,7 @@ export function Slideshow() {
             })
           }} />
         {leaving && <img ref={outgoing} className="leaving" alt="" src={leaving.src} style={leaving.style} />}
-        {shown?.description && <p className="caption">{shown.description}</p>}
+        {shown && caption(shown) && <p className="caption">{caption(shown)}</p>}
         <p className="slide-details">{details}</p>
         {entryError && <p role="alert">{entryError}</p>}
       </>}

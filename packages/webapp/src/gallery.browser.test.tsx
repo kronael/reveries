@@ -571,7 +571,7 @@ describe('gallery routes', () => {
     await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     const checkbox = screen.getByRole('checkbox', {name: 'Add to my tags'})
-    expect(screen.getByText('These tags carry your name. Others find them in Settings, under Users.')).toBeTruthy()
+    expect(screen.getByText('Keeps your tags out of everybody\'s albums. Others can turn them on in Settings, under Users.')).toBeTruthy()
     expect((checkbox as HTMLInputElement).checked).toBe(false)
     await userEvent.click(checkbox)
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' summer ')

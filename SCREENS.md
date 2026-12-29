@@ -9,7 +9,7 @@ as sharing an album, see [User flows](FLOWS.md#user-flows).
 
 Home (`/`) shows the categories you can open. On this day comes first when
 earlier years have photos from today's date, with one card per matching year.
-Years and their albums run oldest first. Without dated photos, Home shows
+Years and their albums run oldest first, a folder before the folders inside it. Without dated photos, Home shows
 Recent photos. All photos sits in the desktop strip.
 
 Below 768 px, Home, Photos, Search and Settings sit at the bottom. The viewer,
@@ -142,7 +142,7 @@ non-touch screens. Most photos fade into the next. See [timing and playback](ARC
 inaccessible photo says Photo not found. The bar shows Back, Home, the date
 and a position such as “12 of 340”. Hiding it leaves the photo in place.
 
-The toolbox sits at the bottom of the photo. It offers Share, Details,
+The toolbox sits at the bottom of the photo. It offers Share, Comment,
 Edit tags, Similar and Download where allowed. Several originals open as
 a list. Album visitors have no Share. There is no Actions menu. Panels
 leave the photo visible beside them or above a phone sheet.
@@ -153,8 +153,8 @@ leave the photo visible beside them or above a phone sheet.
 - Left, `j` and Backspace go back one photo. Right, `k` and Space advance.
   Ctrl with an arrow skips 10, Ctrl+Shift skips 100. Home and End go to
   the first and last photo.
-- Press `i` for Details, `s` for Similar, `m` for the map, `c` for Show in
-  all photos or `t` to toggle controls where available.
+- Press `i` for Details, `s` for Similar, `m` for the map, `c` for Show photos
+  around this time or `t` to toggle controls where available.
 
 With a fine pointer the controls fade after two idle seconds. An open panel,
 menu or keyboard focus keeps them visible. Tap the photo to restore them.
@@ -178,13 +178,15 @@ A visitor without an account gets the gallery address of the photo to copy.
 
 ### Details and Trash
 
-Scroll, swipe up or choose Details to shrink the photo. The tool shows
-the comment count when there are comments. Swipe down to close a panel,
+Scroll, swipe up or choose Comment to shrink the photo. The tool shows
+the comment count when there are comments, and reads Details where nobody can
+write one. Swipe down to close a panel,
 return to the photo and then go back, one step at a time.
 
-Description and comments come first. Below them look for date, location,
+Description and comments come first. A description that a camera wrote, such as
+OLYMPUS DIGITAL CAMERA, stays out of Details and the slideshow. Below them look for date, location,
 video duration and tags. Date and tag links open matching photos. A photo with a
-position offers Show on map. Show in all photos appears for a query. Trip and person
+position offers Show on map. Show photos around this time appears for a query. Trip and person
 names omit `journey/trip/` and `person/`. Personal tags read “name · user”.
 
 Expand Technical details for dimensions, the position, known exposure values, files and
@@ -192,7 +194,7 @@ finally the ID and type. ISO, aperture and focal length must be positive.
 Unknown shutter values stay hidden.
 
 Admins with a writable source find Trash in Settings. It shows the retention
-period or Trash is empty. A trashed photo offers Details only, including
+period, how to keep a photo and, without photos, Trash is empty. A trashed photo offers Details only, including
 the deletion date and read-only comments. You can move a selection out of
 Trash. Edit tags, Download and another move to Trash are unavailable.
 
@@ -200,9 +202,10 @@ Trash. Edit tags, Download and another move to Trash are unavailable.
 
 Select photos, a tile's check circle, Shift-click or a long press starts a
 selection. Shift-click selects a range. Browsing alone selects nothing.
-The bar highlights Done and wraps on phones. It shows the count and offers
-Select all, or how many of a longer list are loaded so far, Clear selection,
-Select whole event and permitted actions.
+The bar shows the count, then Select all, or how many of a longer list are
+loaded so far, then Clear selection once something is selected, and Done. After
+them, on a phone in a second row, come Edit tags, Move or delete, Download and
+Select event as permitted.
 
 Edit tags replaces the bar with a count, up to eight thumbnails, Add tag,
 Current tags and Recent tags. Fractions show partial matches. Signed-in
@@ -226,8 +229,8 @@ The server renders these [pages](go/internal/server/pages). See [account and sha
   back without a name field. A signed-in member sees Add to your account with
   what the invite adds, and can choose I am somebody else. An unrecognised provider account gets the
   provider and account ID, advice to ask for an invite and Back to sign in.
-- Account (`/auth/`) shows the name, the username and whether each way to
-  sign in is on.
+- Account (`/auth/`) leads with Open the gallery. It shows the name and whether
+  each way to sign in is on. The username stands in Set a password.
   Where passkeys are on, Add a passkey is there too.
   Users in the users file can edit their profile and password. Sessions
   offer Sign out. Admins get Admin.

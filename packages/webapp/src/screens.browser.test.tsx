@@ -76,7 +76,7 @@ describe('responsive screens', () => {
     expect(getComputedStyle(document.querySelector('.viewer-bar')!).backgroundImage).toBe('none')
     expect(screen.queryByRole('button', {name: 'Actions'})).toBeNull()
     const buttons = within(toolbar).getAllByRole('button')
-    expect(buttons.map(button => button.textContent)).toEqual(['Share', 'Details', 'Edit tags', 'Similar'])
+    expect(buttons.map(button => button.textContent)).toEqual(['Share', 'Comment', 'Edit tags', 'Similar'])
     for (const button of buttons) {
       const box = button.getBoundingClientRect()
       expect(box.width).toBeGreaterThanOrEqual(48)
@@ -86,7 +86,7 @@ describe('responsive screens', () => {
       expect(box.top).toBeGreaterThan(422)
     }
     expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(844)
-    await userEvent.click(within(toolbar).getByRole('button', {name: 'Details'}))
+    await userEvent.click(within(toolbar).getByRole('button', {name: /^Details/}))
     const dateLink = within(await screen.findByRole('region', {name: 'Details'}))
       .getByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     await waitFor(() => {
@@ -132,7 +132,7 @@ describe('responsive screens', () => {
     const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
     await within(toolbar).findByRole('link', {name: 'Download'})
     const tools = Array.from(toolbar.querySelectorAll('button, a'))
-    expect(tools.map(tool => tool.textContent)).toEqual(['Share', 'Details', 'Edit tags', 'Similar', 'Download'])
+    expect(tools.map(tool => tool.textContent)).toEqual(['Share', 'Comment', 'Edit tags', 'Similar', 'Download'])
     expect(new Set(tools.map(tool => Math.round(tool.getBoundingClientRect().top))).size).toBe(1)
   })
 
@@ -157,7 +157,7 @@ describe('responsive screens', () => {
     ['face:seed.1', '/browse/people'], ['(tag:"person/Anna")', '/browse/people'], ['person:m1', '/browse/people'],
     ['path:"Trips/Summer"', '/browse/albums'], ['(year:2024) (tag:summer)', '/browse/albums'],
     ['tag:"journey/2024/Rome"', '/browse/trips'], ['city:Paris', '/browse/places'], ['story:x', '/browse/stories'],
-    ['year:2024', '/'], ['path:"Trash"', '/'],
+    ['year:2024', '/'], ['path:"Trash"', '/'], ['tag:"notes about face: paint"', '/browse/albums'],
   ])('leads back from a linked %s list to %s', async (query, target) => {
     seed()
     // A category the gallery does not have leads on to Home.
@@ -233,7 +233,7 @@ describe('responsive screens', () => {
     seed()
     renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(within(screen.getByRole('toolbar', {name: 'Tools'})).getByRole('button', {name: 'Details'}))
+    await userEvent.click(within(screen.getByRole('toolbar', {name: 'Tools'})).getByRole('button', {name: /^Details/}))
     const summary = within(await screen.findByRole('region', {name: 'Details'})).getByText('Technical details')
     expect(getComputedStyle(summary).display).toBe('list-item')
   })
@@ -245,7 +245,7 @@ describe('responsive screens', () => {
     renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
-    await userEvent.click(within(toolbar).getByRole('button', {name: 'Details'}))
+    await userEvent.click(within(toolbar).getByRole('button', {name: /^Details/}))
     const dateLink = within(await screen.findByRole('region', {name: 'Details'}))
       .getByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     await userEvent.click(screen.getByRole('button', {name: 'Shortcuts'}))
@@ -368,7 +368,7 @@ describe('responsive screens', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/similar/photo-20'))
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
-    await menuAction('Details')
+    await menuAction(/^Details/)
     await userEvent.click(await screen.findByRole('button', {name: 'Show on map'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?lat=0&lng=0&zoom=14&q=tag%3Asummer'))
     await act(() => router.navigate(-1))
@@ -649,7 +649,7 @@ describe('responsive screens', () => {
     worker.use(http.get('*/api/entry/:id', () =>
       HttpResponse.json(imageEntry({id: 'photo-0', files: undefined, description: 'Fileless entry loaded'}))))
     renderGallery('/view/photo-0')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     await screen.findByText('Fileless entry loaded')
     expect(screen.getByRole('button', {name: 'Share'})).toBeTruthy()
     expect(screen.queryByRole('link', {name: /Download/})).toBeNull()
@@ -709,7 +709,7 @@ describe('responsive screens', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     expect(screen.queryByRole('button', {name: 'Share'})).toBeNull()
     expect(screen.queryByRole('button', {name: 'Edit tags'})).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: 'Details'}))
+    await userEvent.click(screen.getByRole('button', {name: /^Details/}))
     expect(screen.queryByLabelText('Add a comment')).toBeNull()
     expect(screen.queryByRole('button', {name: 'Post'})).toBeNull()
     viewer.unmount()
@@ -738,7 +738,7 @@ describe('responsive screens', () => {
       id: 'photo-0', type: 'video', duration, previews: ['video-preview-720.mp4'],
     }))))
     renderGallery('/view/photo-0')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     expect(await screen.findByText('Duration 00:01')).toBeTruthy()
   })
 
@@ -751,7 +751,7 @@ describe('responsive screens', () => {
     window.__homeGallery!.user = {username: 'anna'}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'photo-0', ...entry}))))
     renderGallery('/view/photo-0')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     expect(await screen.findAllByText(new RegExp(detail))).not.toHaveLength(0)
     expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
   })
@@ -1040,7 +1040,7 @@ describe('part 3 screenshots', () => {
     await userEvent.click(tile('photo-0')!)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await shoot('viewer')
-    await userEvent.click(within(screen.getByRole('toolbar', {name: 'Tools'})).getByRole('button', {name: 'Details'}))
+    await userEvent.click(within(screen.getByRole('toolbar', {name: 'Tools'})).getByRole('button', {name: /^Details/}))
     await screen.findByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     await waitFor(() => expect(document.querySelector('.viewer')!.hasAttribute('data-details')).toBe(true))
     await shoot('details')

@@ -55,8 +55,8 @@ describe('minimal gallery tasks', () => {
     renderGallery('/view/one')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     expect(screen.queryByRole('button', {name: /Next photo|Previous photo/})).toBeNull()
-    await menuAction('Details')
-    expect(screen.queryByRole('button', {name: 'Show in all photos'})).toBeNull()
+    await menuAction(/^Details/)
+    expect(screen.queryByRole('button', {name: 'Show photos around this time'})).toBeNull()
   })
 
   /** Viewer search leaves its old query and returns to the new results after inspection. */
@@ -116,7 +116,7 @@ describe('minimal gallery tasks', () => {
     const plugin = {inferenceVision: {text: {data: 'PRAHA\nHLAVNÍ NÁDRAŽÍ'}}}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', plugin}))))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     expect(await screen.findByRole('heading', {name: 'Text in the photo'})).toBeTruthy()
     const text = screen.getByText(/HLAVNÍ NÁDRAŽÍ/)
     expect(text.innerText).toBe('PRAHA\nHLAVNÍ NÁDRAŽÍ')
@@ -128,7 +128,7 @@ describe('minimal gallery tasks', () => {
     const plugin = {inferenceVision: {text: {data: ''}}}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', plugin}))))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     await screen.findByText('Technical details')
     expect(screen.queryByRole('heading', {name: 'Text in the photo'})).toBeNull()
   })
@@ -142,7 +142,7 @@ describe('minimal gallery tasks', () => {
       files: ['image.jpg', 'image.raw'].map(filename => ({index: 'Camera roll', filename, type: 'image', size: 2048})),
     }))))
     renderGallery('/view/one')
-    await menuAction('Details')
+    await menuAction(/^Details/)
     const summary = await screen.findByText('Technical details')
     expect(summary.closest('details')!.open).toBe(false)
     await userEvent.click(summary)

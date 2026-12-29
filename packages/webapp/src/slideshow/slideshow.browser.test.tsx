@@ -140,10 +140,10 @@ describe('slideshow', () => {
     expect(slide()).toBe('one')
   })
 
-  it('captions the slide from the entry and drops the caption without a description', async () => {
+  it('captions the slide from the entry and drops the caption that a camera wrote', async () => {
     worker.use(http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry(params.id === 'one'
       ? {id: 'one', description: 'Harbour at dusk', city: 'Lisbon', country: 'Portugal', make: 'Canon', model: 'EOS R'}
-      : {id: String(params.id), city: 'Porto', make: 'unknown'}))))
+      : {id: String(params.id), description: 'OLYMPUS DIGITAL CAMERA', city: 'Porto', make: 'unknown'}))))
     play([item({id: 'one', play: 10}), item({id: 'two', play: 10})])
     expect((await screen.findByText('Harbour at dusk')).className).toBe('caption')
     expect(screen.getByText('1 June 2024 · Lisbon · Portugal · 1 of 2')).toBeTruthy()

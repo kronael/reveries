@@ -496,8 +496,8 @@ func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
 				"Accept": "text/html", "Cookie": stateCookie + "=" + state,
 			}}.serve(rig.routes)
 			if page.Code != http.StatusBadRequest ||
-				!strings.Contains(page.Body.String(), "<h1>This invite no longer works</h1>") ||
-				!strings.Contains(page.Body.String(), "Ask the person who sent it for a new one.") ||
+				!strings.Contains(page.Body.String(), "<h1>This invite is used up or has ended</h1>") ||
+				!strings.Contains(page.Body.String(), "If you joined already, go to the gallery and sign in.") ||
 				!strings.Contains(page.Body.String(), `href="/reveries/">Back to gallery</a>`) ||
 				cookieNamed(page, sessionCookie) != nil {
 				t.Errorf("invalid invite: status %d, want 400 with a recovery message and no session", page.Code)

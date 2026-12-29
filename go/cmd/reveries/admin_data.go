@@ -44,23 +44,14 @@ func notice(query url.Values, access map[string]string, shared map[string]bool) 
 	return ""
 }
 
-// accessText counts what a user sees, naming the media only when it is one kind.
+// accessText counts what a user sees in the words of the gallery: photos, or
+// videos where there is nothing else.
 func accessText(generation *galleryGeneration, entries []*query.Entry) string {
-	noun := "item"
-	if len(entries) == 0 {
+	noun := "video"
+	if len(entries) == 0 || slices.ContainsFunc(entries, func(entry *query.Entry) bool {
+		return generation.metadata[entry].item.Type != "video"
+	}) {
 		noun = "photo"
-	}
-	kinds := map[string]bool{}
-	for _, entry := range entries {
-		kinds[generation.metadata[entry].item.Type] = true
-	}
-	if len(kinds) == 1 {
-		switch {
-		case kinds["video"]:
-			noun = "video"
-		case kinds["image"]:
-			noun = "photo"
-		}
 	}
 	if len(entries) != 1 {
 		noun += "s"

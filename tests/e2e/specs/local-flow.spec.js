@@ -80,7 +80,7 @@ const menuAction = async (page, name) => {
 const openDetails = async page => {
   const viewer = page.locator('.viewer')
   if ((await viewer.getAttribute('data-details')) === null) {
-    await menuAction(page, 'Details')
+    await page.getByRole('button', {name: /^Details/}).click()
   }
   await expect(viewer).toHaveAttribute('data-details')
 }
@@ -334,7 +334,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   const authPage = await auth.newPage()
   const authWatch = watchPage(authPage)
   await authPage.goto('./')
-  await expect(authPage.getByRole('link', {name: /^All of \d{4} 3 items$/})).toBeVisible()
+  await expect(authPage.getByRole('link', {name: /^All of \d{4} 3 photos$/})).toBeVisible()
   await expect(authPage.getByRole('button', {name: 'Search', exact: true})).toBeVisible()
   assertClean(authWatch)
   await auth.close()
@@ -435,7 +435,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await mobilePage.getByRole('button', {name: 'Done', exact: true}).click()
   await search(mobilePage, 'tag:phone-trip')
   await expect(mobilePage).toHaveURL(/\/search\/tag%3Aphone-trip$/)
-  await expect(mobilePage.getByText('3 items', {exact: true})).toBeVisible()
+  await expect(mobilePage.getByText('3 photos', {exact: true})).toBeVisible()
   await mobilePage.locator('.search-caption').getByRole('button', {name: 'Select photos', exact: true}).click()
   await photo(mobilePage, 'city-night.jpg').click()
   await expect(mobilePage.getByText('1 selected', {exact: true})).toBeVisible()

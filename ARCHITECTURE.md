@@ -1062,7 +1062,7 @@ A search narrows the rows and photos without changing story boundaries or
 titles. People and Trips can derive a name from photos outside the viewer's filter.
 
 1. Sort by [ascending date](go/internal/query/order_by.go). A gap over 4 hours
-   starts an episode, as in [Select whole event](packages/webapp/src/list/moments.ts).
+   starts an episode, as in [Select event](packages/webapp/src/list/moments.ts).
 2. Keep the episode together. Use a trip tag (`journey/<kind>/<name>`, any case)
    on more than half the photos. Otherwise use an event folder with that majority.
    A folder qualifies if its name contains a letter and its visible photos span
