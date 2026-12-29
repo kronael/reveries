@@ -198,6 +198,7 @@ func TestCLIServeStartsTheConfigurationOfAHomeServer(t *testing.T) {
 	runtime.serve = serveGallery
 	writeContractFile(t, "photos/note.txt", "")
 	writeContractFile(t, "users.yml", "- {username: anna, password: pw-anna-1, admin: true}\n")
+	writeContractFile(t, "google_secret", "gsecret\n")
 	writeContractFile(t, "events.db", `{"type":"home-gallery/events@1.0"}`+"\n")
 	writeContractFile(t, "reveries.config.yml", `sources:
   - dir: ./photos
@@ -214,7 +215,7 @@ server:
     trustedProxies: [127.0.0.1]
     rules:
       - deny: all
-    google: {clientId: gid, clientSecret: gsecret}
+    google: {clientId: gid, clientSecretFile: ./google_secret}
     facebook: {clientId: fid, clientSecret: fsecret}
 logger:
   - type: console

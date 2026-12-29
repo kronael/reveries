@@ -17,6 +17,9 @@ func TestAClientSecretComesFromItsFile(t *testing.T) {
 	if settings := gallery.config.Server.Auth.provider("google"); settings == nil || settings.ClientSecret != "gsecret" {
 		t.Errorf("google = %+v", settings)
 	}
+	if err := gallery.config.validate(); err != nil {
+		t.Errorf("a second check: %v", err)
+	}
 	for google, want := range map[string]string{
 		"clientSecretFile: " + filepath.Join(dir, "gone"):                          "server.auth.google.clientSecretFile: open",
 		"clientSecretFile: " + filepath.Join(dir, "empty"):                         "is empty",

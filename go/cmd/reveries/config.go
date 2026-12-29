@@ -84,6 +84,8 @@ func (settings *providerConfig) readSecret() error {
 	if settings.ClientSecret == "" {
 		return fmt.Errorf("clientSecretFile %s is empty", settings.ClientSecretFile)
 	}
+	// serve validates again after it read its flags.
+	settings.ClientSecretFile = ""
 	return nil
 }
 
