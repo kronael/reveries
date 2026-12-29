@@ -1,5 +1,16 @@
 ## Open
 
+### RV277 — A copy of a photo in a second folder shows that folder's name to a guest (2026-12-29)
+
+A guest with `path:20240518_our-trip` gets a photo with all its files. When a
+copy lies in another folder, the name and date of that folder show in Albums,
+suggestions, Details, `GET /api/database.json` and a ZIP. The other photos of
+that folder stay hidden. Proposal: give a user with a filter only the files that
+pass it, before the album rows are made.
+
+- **Severity:** low
+- **Status:** open
+
 ### RV275 — Move offers a linked folder and then refuses it (2026-12-29)
 
 The list of folders comes from the photos, so it holds linked folders. Move into
