@@ -362,7 +362,7 @@ The [server](go/internal/server/user_filter.go) combines each query with the
 user's `filter` using `and`. An invite sets the initial filter or widens it. Combine terms
 with `and`, `not` and parentheses. For example, `tag:family` selects a tag,
 `index = family` a source and `path = "2024/holiday"` one folder.
-`path = holiday or path ~ holiday/` includes subfolders. The second test means
+`path = holiday or path ~ "holiday/"` includes subfolders. The second test means
 "contains", so it also finds `archive/holiday/day1`.
 
 Even without a personal filter, non-admins, album links and public views get
