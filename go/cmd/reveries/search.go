@@ -64,8 +64,9 @@ type searchPage struct {
 	Name      string         `json:"name,omitempty"` // of that person, once they have one
 	Notice    string         `json:"notice,omitempty"`
 	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
-	Story     *storyPlace    `json:"story,omitempty"`
-	InTrash   bool           `json:"inTrash,omitempty"`
+	Story        *storyPlace    `json:"story,omitempty"`
+	InTrash      bool           `json:"inTrash,omitempty"`
+	InviteFilter string         `json:"inviteFilter,omitempty"`
 }
 
 func pageParameter(params url.Values, key string, fallback, minimum, maximum int) (int, error) {
@@ -133,6 +134,7 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	entries := result.Entries
 	page.Total = len(entries)
 	if !page.InTrash {
+		page.InviteFilter = gallery.inviteFilterOf(request, text)
 		if err := gallery.setListPerson(request, generation, entries, text, &page); err != nil {
 			return page, http.StatusInternalServerError, err
 		}
@@ -362,4 +364,82 @@ func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value an
 		return
 	}
 	writeJSONBody(writer, request, data)
+}
+
+func (gallery *Gallery) inviteFilterOf(request *http.Request, text string) string {
+	if !gallery.isAdmin(request) || !gallery.canJoin() {
+		return ""
+	}
+	scope, _, err := browseScope(text)
+	if err != nil || scope == "" {
+		return ""
+	}
+	parsed, err := query.Parse(scope)
+	if err != nil {
+		return ""
+	}
+	root, _ := parsed.Value.(*query.Node)
+	if !isInvitableNode(root) || checkJoins(scope) != nil {
+		return ""
+	}
+	apiServerURL, apiServerTimeout := gallery.config.apiServer()
+	if _, err := server.NewQueryExecutor(server.QuerySettings{
+		Users:            serverUsers([]userConfig{{Username: "invite", Filter: &scope}}),
+		APIServerURL:     apiServerURL,
+		APIServerTimeout: apiServerTimeout,
+	}, func(string, ...any) {}); err != nil {
+		return ""
+	}
+	return scope
+}
+
+func isInvitableNode(node *query.Node) bool {
+	if node == nil {
+		return false
+	}
+	switch node.Type {
+	case "paren", "not":
+		child, _ := node.Value.(*query.Node)
+		return isInvitableNode(child)
+	case "terms", "and", "or":
+		children, _ := node.Value.([]*query.Node)
+		return len(children) > 0 && !slices.ContainsFunc(children, func(child *query.Node) bool {
+			return !isInvitableNode(child)
+		})
+	case "keyValue", "cmp":
+		var val string
+		if valNode, _ := node.Value.(*query.Node); valNode != nil {
+			val, _ = valNode.Value.(string)
+		}
+		switch strings.ToLower(node.Key) {
+		case "similar", "face", "person", "story", "semantic", "words":
+			return false
+		case "path":
+			lower := strings.ToLower(val)
+			trash := strings.ToLower(trashFolder)
+			if lower == trash || strings.HasPrefix(lower, trash+"/") {
+				return false
+			}
+		case "tag":
+			if strings.EqualFold(val, "hidden") {
+				return false
+			}
+		}
+		return true
+	case "inList", "allIn":
+		if strings.EqualFold(node.Key, "tags") {
+			children, _ := node.Value.([]*query.Node)
+			if slices.ContainsFunc(children, func(child *query.Node) bool {
+				val, _ := child.Value.(string)
+				return strings.EqualFold(val, "hidden")
+			}) {
+				return false
+			}
+		}
+		return true
+	case "inRange", "cmpFn", "existsFn":
+		return true
+	default:
+		return false
+	}
 }

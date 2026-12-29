@@ -37,6 +37,7 @@ export interface Page {
   name?: string
   notice?: string
   inTrash?: boolean
+  inviteFilter?: string
   story?: {search: string, query: string}
   orderBy?: {start: number, key?: 'date' | 'filename' | 'mtime' | 'ctime', direction?: 'asc' | 'desc'}
 }

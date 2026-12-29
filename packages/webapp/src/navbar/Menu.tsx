@@ -59,6 +59,8 @@ export function Menu({place}: {place: 'tab' | 'settings' | 'actions'}) {
         </details></> : <>
         {editable && route.name !== 'map' && !route.search && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
+        {page.inviteFilter && page.total > 0 && route.name !== 'map' && !route.category &&
+          <a href={toAbsoluteUrl(`admin/create-invite?${new URLSearchParams({filter: page.inviteFilter})}`)}>Invite people to these photos</a>}
         {route.name !== 'map' && !route.category && page.total > 0 && !page.inTrash &&
           config.sources?.some(source => source.downloadable) &&
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}

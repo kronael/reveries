@@ -204,3 +204,35 @@ it('holds a long name to two lines of a phone bar', async () => {
   expect(title.textContent).toBe(name)
   expect(title.clientHeight).toBeLessThanOrEqual(2 * parseFloat(getComputedStyle(title).lineHeight) + 1)
 })
+
+describe('invite to photos', () => {
+  it('offers Invite people to these photos in Actions with the server filter and omits it in selection', async () => {
+    seed()
+    window.__homeGallery!.searchQuery = 'path:20240518_our-trip'
+    window.__homeGallery!.searchPage!.inviteFilter = 'path:20240518_our-trip'
+    renderGallery('/photos?q=path%3A20240518_our-trip')
+    await findTile('photo-0')
+    await userEvent.click(button('Actions'))
+    const link = screen.getByRole('link', {name: 'Invite people to these photos'})
+    expect(link.getAttribute('href')).toMatch(/\/admin\/create-invite\?filter=path%3A20240518_our-trip$/)
+    await userEvent.click(button('Select photos'))
+    expect(screen.queryByRole('link', {name: /Invite/})).toBeNull()
+    expect(screen.queryByRole('button', {name: /Invite/})).toBeNull()
+  })
+
+  it('omits Invite people to these photos when the server gives no filter or the list is empty', async () => {
+    seed(0)
+    window.__homeGallery!.searchQuery = 'path:20240518_our-trip'
+    window.__homeGallery!.searchPage!.inviteFilter = 'path:20240518_our-trip'
+    const empty = renderGallery('/photos?q=path%3A20240518_our-trip')
+    await userEvent.click(button('Actions'))
+    expect(screen.queryByRole('link', {name: 'Invite people to these photos'})).toBeNull()
+    empty.unmount()
+
+    seed(2)
+    renderGallery('/photos')
+    await findTile('photo-0')
+    await userEvent.click(button('Actions'))
+    expect(screen.queryByRole('link', {name: 'Invite people to these photos'})).toBeNull()
+  })
+})

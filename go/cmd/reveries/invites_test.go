@@ -1,11 +1,22 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"html"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func filterOf(user userConfig) string {
@@ -204,5 +215,228 @@ func TestAnAllPhotosInviteAndSignInLinkLandOnPhotos(t *testing.T) {
 	signedIn := rig.signIn("google", "signtok")
 	if signedIn.Code != http.StatusSeeOther || signedIn.Header().Get("Location") != "/reveries/photos" {
 		t.Errorf("OAuth sign-in link: status %d to %q, want 303 to /reveries/photos", signedIn.Code, signedIn.Header().Get("Location"))
+	}
+}
+
+func TestInviteFromListShowsGuestTheExactPhotos(t *testing.T) {
+	dir := t.TempDir()
+	dbFile := filepath.Join(dir, "database.db")
+	eventsFile := filepath.Join(dir, "events.db")
+	usersFile := filepath.Join(dir, "users.yml")
+	if err := os.WriteFile(usersFile, []byte(rootUsers+bobUsers), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	entry := func(id, filename, date, city string, tags ...string) map[string]any {
+		row := map[string]any{
+			"id": id, "type": "image", "date": date, "width": 800, "height": 600,
+			"previews": []string{id + "-image-preview-320.jpg"},
+			"files":    []map[string]any{{"index": "photos", "filename": filename, "size": 100, "type": "image"}},
+		}
+		if city != "" {
+			row["city"] = city
+		}
+		if len(tags) > 0 {
+			row["tags"] = tags
+		}
+		return row
+	}
+	database := map[string]any{
+		"type": "home-gallery/database@1.0", "created": "2025-01-01T00:00:00Z",
+		"data": []map[string]any{
+			entry("a111111111", "20240518_our-trip/a.jpg", "2024-05-18T10:00:00Z", "Prague", "person/Anna", "journey/trip/Rome"),
+			entry("a222222222", "20240518_our-trip/b.jpg", "2024-05-18T11:00:00Z", ""),
+			entry("b111111111", "Anna's trip/c.jpg", "2024-06-01T10:00:00Z", "", "Anna's tag"),
+			entry("c111111111", `Say "hi"/d.jpg`, "2024-07-01T10:00:00Z", "", `Say "hi"`),
+			entry("d111111111", "other/e.jpg", "2023-01-01T10:00:00Z", "", "hidden"),
+			entry("e111111111", "other/f.jpg", "2024-08-01T10:00:00Z", ""),
+		},
+	}
+	var compressed bytes.Buffer
+	gz := gzip.NewWriter(&compressed)
+	if err := json.NewEncoder(gz).Encode(database); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dbFile, compressed.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	webDir := filepath.Join(dir, "web")
+	if err := os.MkdirAll(webDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(webDir, "index.html"), []byte(indexPage), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVERIES_WEBAPP_DIR", webDir)
+	configFile := filepath.Join(dir, "reveries.config.yml")
+	cfg := "storage:\n  dir: " + dir + "\ndatabase:\n  file: " + dbFile + "\nevents:\n  file: " + eventsFile + "\n" +
+		"extractor:\n  apiServer:\n    url: \"\"\n" +
+		"server:\n  publicUrl: https://h/reveries/\n  auth:\n    usersFile: "+usersFile+"\n" +
+		"    google: {clientId: gid, clientSecret: gsecret}\n"
+	if err := os.WriteFile(configFile, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fake := newFakeProvider(t)
+	gallery, err := loadGallery(configFile)
+	if err != nil {
+		t.Fatalf("loadGallery: %v", err)
+	}
+	routes := gallery.routes()
+	rig := &oauthRig{t: t, fake: fake, gallery: gallery, routes: routes, file: usersFile}
+
+	// Admin writes a shared tag ("wedding") and a personal tag ("@root/picks") via events.
+	for index, ev := range []struct{ id, target, tag string }{
+		{"ev-shared-1", "a222222222", "wedding"},
+		{"ev-shared-2", "e111111111", "wedding"},
+		{"ev-personal-1", "e111111111", "@root/picks"},
+	} {
+		body := `{"type":"userAction","id":"` + ev.id + `","targetIds":["` + ev.target + `"],"actions":[{"action":"addTag","value":"` + ev.tag + `"}]}`
+		request := httptest.NewRequest(http.MethodPost, "/api/events", strings.NewReader(body))
+		request.RemoteAddr = remote
+		request.Header.Set("Content-Type", "application/json")
+		request.SetBasicAuth("root", "rootpw")
+		recorder := httptest.NewRecorder()
+		routes.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusCreated {
+			t.Fatalf("event %d (%s): status %d %s", index, ev.tag, recorder.Code, recorder.Body)
+		}
+	}
+
+	searchIDs := func(login, token, q string) searchPage {
+		t.Helper()
+		headers := map[string]string{}
+		if token != "" {
+			headers = sessionHeader(token)
+		}
+		rec := adminCall{path: "/api/search.json?q=" + url.QueryEscape(q), login: login, headers: headers}.serve(routes)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("search %q: status %d %s", q, rec.Code, rec.Body)
+		}
+		var page searchPage
+		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	idsOf := func(page searchPage) []string {
+		ids := make([]string, len(page.Items))
+		for index, item := range page.Items {
+			ids[index] = item.ID
+		}
+		slices.Sort(ids)
+		return ids
+	}
+
+	filterInput := regexp.MustCompile(`<input[^>]*name="filter"[^>]*value="([^"]*)"`)
+	cases := []struct {
+		name      string
+		query     string
+		wantText  string
+		wantIDs   []string
+		wantTagOn string // if non-empty, guest must also see this tag on returned items
+	}{
+		{"folder with order", "path:20240518_our-trip order by filename desc", "path:20240518_our-trip", []string{"a111111111", "a222222222"}, ""},
+		{"shared tag", "tag:wedding", "tag:wedding", []string{"a222222222", "e111111111"}, "wedding"},
+		{"personal tag", `tag:"@root/picks"`, `tag:"@root/picks"`, []string{"e111111111"}, ""},
+		{"folder with apostrophe", `path:"Anna's trip" order by date asc`, `path:"Anna's trip"`, []string{"b111111111"}, ""},
+		{"tag with apostrophe", `tag:"Anna's tag"`, `tag:"Anna's tag"`, []string{"b111111111"}, "Anna's tag"},
+		{"folder with double quote", `path:'Say "hi"'`, `path:'Say "hi"'`, []string{"c111111111"}, ""},
+		{"tag with double quote", `tag:'Say "hi"'`, `tag:'Say "hi"'`, []string{"c111111111"}, `Say "hi"`},
+		{"named person", `tag:"person/Anna"`, `tag:"person/Anna"`, []string{"a111111111"}, ""},
+		{"place", `city:"Prague"`, `city:"Prague"`, []string{"a111111111"}, ""},
+		{"trip", `tag:"journey/trip/Rome"`, `tag:"journey/trip/Rome"`, []string{"a111111111"}, ""},
+		{"year", "year:2024", "year:2024", []string{"a111111111", "a222222222", "b111111111", "c111111111", "e111111111"}, ""},
+	}
+
+	for index, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			adminPage := searchIDs("root:rootpw", "", tc.query)
+			if adminPage.InviteFilter != tc.wantText {
+				t.Fatalf("inviteFilter for %q = %q, want %q", tc.query, adminPage.InviteFilter, tc.wantText)
+			}
+			if got := idsOf(adminPage); !slices.Equal(got, tc.wantIDs) {
+				t.Fatalf("admin list %q = %v, want %v", tc.query, got, tc.wantIDs)
+			}
+			// Non-admin must never receive inviteFilter.
+			if bobPage := searchIDs("bob:bobpw", "", tc.query); bobPage.InviteFilter != "" {
+				t.Fatalf("non-admin got inviteFilter %q", bobPage.InviteFilter)
+			}
+			// Pre-filled /admin/create-invite carries the exact filter text.
+			formPage := getPage(routes, "/admin/create-invite?filter="+url.QueryEscape(adminPage.InviteFilter), "root:rootpw")
+			match := filterInput.FindStringSubmatch(formPage)
+			if len(match) != 2 || html.UnescapeString(match[1]) != tc.wantText {
+				t.Fatalf("create-invite filter input = %v, want %q", match, tc.wantText)
+			}
+			// Submitting the form stores that exact filter on the invite.
+			created := postAs("root:rootpw", "/admin/invites", url.Values{
+				"days": {"7"}, "maxUses": {"1"}, "filter": {html.UnescapeString(match[1])},
+			}).serve(routes)
+			if created.Code != http.StatusSeeOther {
+				t.Fatalf("create invite: status %d %s", created.Code, created.Body)
+			}
+			invites := gallery.access().invites
+			invite := invites[len(invites)-1]
+			if invite.Filter == nil || *invite.Filter != tc.wantText {
+				t.Fatalf("stored invite filter = %v, want %q", invite.Filter, tc.wantText)
+			}
+			// Invited guest joins and sees the exact same photos.
+			fake.answer("google", fakeAnswer{tokenStatus: http.StatusOK, identityBody: `{"sub":"guest-` + string(rune('a'+index)) + `"}`})
+			joined := rig.signIn("google", invite.Token)
+			cookie := cookieNamed(joined, sessionCookie)
+			if joined.Code != http.StatusSeeOther || cookie == nil {
+				t.Fatalf("guest join: status %d", joined.Code)
+			}
+			guestPage := searchIDs("", cookie.Value, "")
+			if got := idsOf(guestPage); !slices.Equal(got, idsOf(adminPage)) {
+				t.Errorf("guest sees %v, want %v", got, idsOf(adminPage))
+			}
+			if tc.wantTagOn != "" {
+				for _, item := range guestPage.Items {
+					if !slices.Contains(item.Tags, tc.wantTagOn) {
+						t.Errorf("guest item %s tags = %v, want %q", item.ID, item.Tags, tc.wantTagOn)
+					}
+				}
+			}
+		})
+	}
+
+	// Refused / non-invitable queries must omit inviteFilter.
+	for _, excluded := range []string{
+		"",
+		"order by date asc",
+		`path:"Trash"`,
+		"story:2024-05",
+		"similar:a111111111",
+		"face:a111111111.0",
+		"person:merge1",
+		"beach",
+		`"red boat"`,
+		"tag:wedding beach",
+		"tag:hidden",
+		"tag:mom's",
+	} {
+		page := searchIDs("root:rootpw", "", excluded)
+		if page.InviteFilter != "" {
+			t.Errorf("excluded query %q got inviteFilter %q, want empty", excluded, page.InviteFilter)
+		}
+	}
+	if parsed, err := query.Parse("semantic:beach"); err != nil || isInvitableNode(parsed.Value.(*query.Node)) {
+		t.Errorf("semantic:beach must not be invitable (err=%v)", err)
+	}
+
+	// Confirm why tag:hidden is excluded: a non-admin guest with filter tag:hidden sees 0 photos.
+	created := postAs("root:rootpw", "/admin/invites", url.Values{
+		"days": {"7"}, "maxUses": {"1"}, "filter": {"tag:hidden"},
+	}).serve(routes)
+	if created.Code != http.StatusSeeOther {
+		t.Fatalf("create hidden invite: status %d", created.Code)
+	}
+	hiddenInvite := gallery.access().invites[len(gallery.access().invites)-1]
+	fake.answer("google", fakeAnswer{tokenStatus: http.StatusOK, identityBody: `{"sub":"guest-hidden"}`})
+	hiddenCookie := cookieNamed(rig.signIn("google", hiddenInvite.Token), sessionCookie)
+	if hiddenPage := searchIDs("", hiddenCookie.Value, ""); len(hiddenPage.Items) != 0 {
+		t.Errorf("non-admin guest with tag:hidden saw %d photos, want 0", len(hiddenPage.Items))
 	}
 }

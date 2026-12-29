@@ -66,6 +66,11 @@ func (gallery *Gallery) renderAdmin(
 	data, err := gallery.adminData(request)
 	if err == nil {
 		data.Error, data.Form = sentence(message), request.PostForm
+		if request.Method != http.MethodPost && view == "create-invite" {
+			if filter := request.URL.Query().Get("filter"); filter != "" {
+				data.Form = url.Values{"filter": {filter}}
+			}
+		}
 		if !data.Show(view, name) {
 			data.Error = fmt.Sprintf("No %s %q.", view, name)
 			if status == http.StatusOK {
