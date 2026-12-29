@@ -9,7 +9,7 @@ import { formatMonth } from '../utils/format'
 import { isPersonQuery } from '../routes'
 
 export function List() {
-  const {page, loading, error, reset, route, home, openPanel, panel,
+  const {page, loading, error, reset, route, openPanel, panel,
     selectMode, openStacks, setOpenStacks, go} = useAppContext()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visible, setVisible] = useState({first: 0, last: 0})
@@ -20,7 +20,7 @@ export function List() {
   const phone = window.innerWidth < 768
   const user = window.__homeGallery?.user
   const trash = !!page.inTrash
-  const missingPerson = !route.home && isPersonQuery(route.query)
+  const missingPerson = !route.search && isPersonQuery(route.query)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const rows = useMemo(() => {
     const stacks = stackItems(page.items, selectMode ? 'all' : openStacks)
@@ -51,14 +51,14 @@ export function List() {
       Photos here are deleted after {user.trashDays} days. To keep one, select it and move it to a folder.</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
-      <p>{trash ? 'Trash is empty.' : missingPerson ? 'The gallery sorted the faces again. Look for this person in People.' : route.query ? route.home ? 'No photos found.' : 'There are no photos here.' : 'No photos yet.'}</p>
-      {!trash && !(route.home && panel === 'search') && <button className="primary" onClick={() => {
+      <p>{trash ? 'Trash is empty.' : missingPerson ? 'The gallery sorted the faces again. Look for this person in People.' : route.query ? route.search ? 'No photos found.' : 'There are no photos here.' : 'No photos yet.'}</p>
+      {!trash && !(route.search && panel === 'search') && <button className="primary" onClick={() => {
         if (missingPerson) go('/browse/people')
         else if (!route.query) void reset()
-        else if (route.home) openPanel('search')
-        else { openPanel(null); home() }
+        else if (route.search) openPanel('search')
+        else { openPanel(null); go('/photos') }
       }}>
-        {missingPerson ? 'Back to People' : !route.query ? 'Refresh' : route.home ? 'Edit search' : 'Back to Home'}</button>}
+        {missingPerson ? 'Back to People' : !route.query ? 'Refresh' : route.search ? 'Edit search' : 'Back to Photos'}</button>}
     </div>}
     <FluentList jump={jump} paused={dragging} rows={rows}
       onOpen={members => setOpenStacks(new Set([...openStacks, ...members.map(item => item.id)]))}

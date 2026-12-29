@@ -70,8 +70,8 @@ describe('basic browse', () => {
     await waitFor(() => expect(posts).toEqual(['user=alice&show=1', 'user=alice&show=']))
   })
 
-  /** A category screen has no global Search button. */
-  it('offers no Search on a category', async () => {
+  /** A category screen offers Search in the main bar. */
+  it('offers Search on a category', async () => {
     window.__homeGallery = {}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
@@ -82,14 +82,14 @@ describe('basic browse', () => {
     }))
     renderGallery('/browse/albums')
     await screen.findByRole('navigation', {name: 'Photo categories'})
-    expect(screen.queryByRole('button', {name: 'Search'})).toBeNull()
+    expect(screen.getByRole('button', {name: 'Search'})).toBeTruthy()
   })
 
-  it('keeps categories reachable at /search/', async () => {
+  it('shows the search field and suggestions at /search/', async () => {
     window.__homeGallery = {}
     renderGallery('/search/')
-    await userEvent.click(await screen.findByRole('button', {name: 'Years'}))
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+    expect(await screen.findByRole('textbox', {name: 'Search photos, tags, places'})).toBeTruthy()
+    expect(await screen.findByText(/^Describe a photo/)).toBeTruthy()
   })
 
   it('keeps the result count in one piece beside a long heading', async () => {
@@ -116,11 +116,12 @@ describe('basic browse', () => {
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({
-        categories: [{key: 'users', title: 'Users', count: 0, query: ''}]})
+        categories: [{key: 'years', title: 'Years', count: 1, query: ''}, {key: 'users', title: 'Users', count: 0, query: ''}]})
       if (params.get('browse') === 'users') return HttpResponse.json({offset: 0, total: 0, sections: []})
+      if (params.has('browse')) return HttpResponse.json({offset: 0, total: 0, sections: []})
       return HttpResponse.json(suggested)
     }))
-    renderGallery('/')
+    renderGallery('/browse/years')
     const navigation = await screen.findByRole('navigation', {name: 'Photo categories'})
     expect(navigation.textContent).not.toContain('Users')
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
@@ -198,10 +199,10 @@ describe('basic browse', () => {
   })
 
   /** Users requires a signed-in user, including on a copied category URL. */
-  it('sends an anonymous Users visit to Home', async () => {
+  it('sends an anonymous Users visit to Photos', async () => {
     renderGallery('/browse/users')
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
-    await screen.findByRole('heading', {name: '2024'})
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos'))
+    expect(await findTile('photo-1')).toBeTruthy()
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
@@ -311,8 +312,8 @@ describe('basic browse', () => {
     expect(mosaic.getAttribute('src')).toContain('/files/a-image-preview-320.jpg')
   })
 
-  /** Home lists years and albums; submitting Search opens matching photos. */
-  it('shows year rows with albums on Home', async () => {
+  /** Browse lists years and albums; submitting Search opens matching photos. */
+  it('shows year rows with albums on Browse', async () => {
     window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json({...searchPage(), title: 'Tag summer'})))
     worker.use(http.get('*/api/suggest.json', async ({request}) => {
@@ -330,9 +331,7 @@ describe('basic browse', () => {
           kind: 'tag', title: 'Summer', count: 1, query: `year:${year} tag:summer`,
           covers: []}] : []})
     }))
-    renderGallery('/')
-    expect(screen.queryByRole('heading', {name: 'Recent photos'})).toBeNull()
-    expect(screen.queryByRole('button', {name: /^Open /})).toBeNull()
+    renderGallery('/browse/years')
     await screen.findByRole('heading', {name: '2025'})
     expect(screen.getAllByRole('heading').map(heading => heading.textContent)).toEqual(['2025', '2024'])
     // The card All of 2025 has the count.
@@ -340,10 +339,9 @@ describe('basic browse', () => {
     const rail = screen.getByLabelText('2025 groups')
     await waitFor(() => expect(rail.querySelector('a')?.getAttribute('href'))
       .toBe('/photos?q=year%3A2025+tag%3Asummer'))
-    expect(screen.queryByRole('heading', {name: 'Recent photos'})).toBeNull()
     expect(screen.queryByRole('button', {name: 'Select photos'})).toBeNull()
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
-    expect(screen.getByRole('button', {name: 'Years'}).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/years')
+    expect((await screen.findByRole('button', {name: 'Years'})).getAttribute('aria-current')).toBe('page')
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:summer')
     await userEvent.keyboard('{Enter}')
@@ -351,39 +349,55 @@ describe('basic browse', () => {
     expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
     expect(await screen.findByRole('button', {name: /^Open /})).toBeTruthy()
     expect(screen.queryByRole('navigation', {name: 'Photo categories'})).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Browse'}))
     await screen.findByRole('heading', {name: '2025'})
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/years')
   })
 
-  /** A library without dated photos keeps the Home photo stream. */
-  it('shows Recent photos when no Years category exists', async () => {
-    worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({level: 'home',
-      categories: [{key: 'all', title: 'All photos', count: 1, query: ''}]})))
-    renderGallery('/')
-    await screen.findByRole('heading', {name: 'Recent photos'})
-    expect(await findTile('photo-1')).toBeTruthy()
+  /** Browse without Years opens the first available category without a Back bounce. */
+  it('opens the first available category when no Years exist and never loops', async () => {
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({level: 'home',
+        categories: [{key: 'stories', title: 'Stories', count: 1, query: ''}, {key: 'all', title: 'All photos', count: 1, query: ''}]})
+      return HttpResponse.json({offset: 0, total: 1, sections: [{key: 's1', title: 'Story 1', count: 1, query: 'story:s1'}], groups: []})
+    }))
+    const {router} = renderGallery('/photos')
+    await findTile('photo-1')
+    await userEvent.click(screen.getByRole('button', {name: 'Browse'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/stories'))
+    expect(await screen.findByRole('heading', {name: 'Story 1'})).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Years'})).toBeNull()
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos'))
   })
 
-  /** Years opens Home, without the search a category carries. */
+  /** Browse in an empty gallery shows a message instead of looping or rendering blank. */
+  it('shows No photos yet on Browse when the gallery is empty', async () => {
+    worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({level: 'home', categories: []})))
+    renderGallery('/browse/years')
+    expect(await screen.findByText('No photos yet.')).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/years')
+  })
+
+  /** Years opens /browse/years, without the search a category carries. */
   it.each([
-    ['/browse/albums', '/'],
-    ['/browse/albums?q=tag%3Asummer', '/'],
-    ['/browse/years', '/'],
+    ['/browse/albums', '/browse/years'],
+    ['/browse/albums?q=tag%3Asummer', '/browse/years'],
+    ['/browse/years', '/browse/years'],
   ])('opens Years from %s at %s', async (path, target) => {
     renderGallery(path)
     await screen.findByRole('heading', {name: '2024'})
     await userEvent.click(screen.getByRole('button', {name: 'Years'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(target))
     expect(await screen.findByRole('heading', {name: '2024'})).toBeTruthy()
-    expect(screen.getByRole('button', {name: 'Years'}).getAttribute('aria-current')).toBe('page')
+    expect((await screen.findByRole('button', {name: 'Years'})).getAttribute('aria-current')).toBe('page')
   })
 
   it.each([[390, 844], [1440, 900], [320, 700]])('renders plain rails at %s by %s', async (width, height) => {
     await page.viewport(width, height)
     window.__homeGallery = {}
-    const {router} = renderGallery('/')
+    const {router} = renderGallery('/browse/years')
     const card = await screen.findByRole('link', {name: /Summer/})
     const rail = screen.getByLabelText('2024 groups')
     expect(card.getBoundingClientRect().width).toBeLessThanOrEqual(width < 768 ? (width - 32) * .85 : 280)
@@ -396,7 +410,6 @@ describe('basic browse', () => {
     await userEvent.click(card)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/photos?q=year%3A2024+tag%3Asummer'))
-    expect(screen.queryByRole('button', {name: 'Search'}) === null).toBe(width >= 768)
     await act(() => router.navigate(-1))
     const restored = await screen.findByRole('link', {name: /Summer/})
     await waitFor(() => expect(document.activeElement).toBe(restored))
@@ -407,7 +420,7 @@ describe('basic browse', () => {
     window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json({
       ...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Summer'})))
-    renderGallery('/')
+    renderGallery('/browse/years')
     await userEvent.click(await screen.findByRole('link', {name: /Summer/}))
     await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Summer · 2 photos'))
     expect(document.title).toBe('Summer · 2 photos · Reveries')
@@ -440,11 +453,11 @@ describe('basic browse', () => {
     expect(document.title).toBe('Summer · 2 photos · Reveries')
   })
 
-  /** A category the home payload does not offer replaces history with Home. */
-  it('sends an absent category to Home', async () => {
+  /** A category the home payload does not offer replaces history with the first available category. */
+  it('sends an absent category to the first available category', async () => {
     window.__homeGallery = {}
     renderGallery('/browse/places')
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/years'))
   })
 
   /** A tag search reads as a label in the heading while the input keeps the query. */
@@ -524,12 +537,12 @@ describe('basic browse', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  /** Unknown category links replace the current entry with Home. */
-  it.each(['/browse/unknown', '/browse'])('returns unsupported category %s to Home', async path => {
+  /** Unknown category links replace the current entry with Photos. */
+  it.each(['/browse/unknown', '/browse'])('returns unsupported category %s to Photos', async path => {
     window.__homeGallery = {}
     renderGallery(path)
-    expect(await screen.findByRole('heading', {name: '2024'})).toBeTruthy()
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+    expect(await findTile('photo-1')).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/photos')
   })
 
   /** Legacy annotations cannot enable diagnostics, and explicit off persists. */
@@ -561,15 +574,15 @@ describe('basic browse', () => {
     expect((screen.getByRole('checkbox', {name: 'Animations'}) as HTMLInputElement).checked).toBe(true)
   })
 
-  /** Returning to Home keeps a viewer excursion reachable without restoring search into Home. */
-  it('returns from Home to the exact viewer and query', async () => {
+  /** Returning to Photos keeps a viewer excursion reachable without restoring search. */
+  it('returns from Photos to the exact viewer and query', async () => {
     window.__homeGallery = {searchQuery: 'tag:summer',
       searchPage: searchPage([item({id: 'one'})])}
     const {router} = renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(tile('one')!)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
-    expect(await screen.findByRole('heading', {name: '2024'})).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: 'Photos'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos'))
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/view/one?q=tag%3Asummer'))
@@ -588,14 +601,14 @@ describe('basic browse', () => {
     expect(tile('two')!.getAttribute('aria-label')).toBe('Open video from 1 June 2024')
   })
 
-  /** Reopening Home Search with its shortcut restores submitted results and the unfinished draft. */
-  it('reopens submitted Home search with the keyboard shortcut', async () => {
+  /** Reopening Search with its shortcut restores submitted results and the unfinished draft. */
+  it('reopens submitted search with the keyboard shortcut', async () => {
     worker.use(http.get('*/api/search.json', () => HttpResponse.json({...searchPage(), title: 'Tag summer'})))
     renderGallery('/search/tag%3Asummer')
     await userEvent.click(await screen.findByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
     await userEvent.keyboard('{Escape}')
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Browse'}))
     await screen.findByRole('heading', {name: '2024'})
     await userEvent.keyboard('/')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
@@ -604,7 +617,6 @@ describe('basic browse', () => {
     expect(document.activeElement).toBe(input)
     expect(input.value).toBe('unfinished summer draft')
     expect(await screen.findByRole('heading', {name: 'Tag summer'})).toBeTruthy()
-    expect(screen.queryByRole('heading', {name: 'Recent photos'})).toBeNull()
     expect(await screen.findByRole('button', {name: /^Open /})).toBeTruthy()
   })
 
@@ -615,7 +627,7 @@ describe('basic browse', () => {
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
     await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Photos'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
     await userEvent.keyboard('{Enter}')
@@ -623,7 +635,7 @@ describe('basic browse', () => {
     await userEvent.click(await screen.findByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished winter draft')
     await userEvent.keyboard('{Escape}')
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Browse'}))
     await screen.findByRole('heading', {name: '2024'})
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
@@ -632,6 +644,8 @@ describe('basic browse', () => {
     await userEvent.keyboard('{Escape}')
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos'))
     await act(() => router.navigate(-1))
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.keyboard('{Escape}')
@@ -696,10 +710,10 @@ describe('basic browse', () => {
     worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(
       {...searchPage(), title: new URL(request.url).searchParams.get('q')})))
     renderGallery('/search/tag%3Asummer')
-    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Browse'})).toBeTruthy()
     await userEvent.fill(screen.getByRole('textbox'), 'red boat')
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
-    await screen.findByRole('heading', {name: '2024'})
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos'))
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('red boat')
     await userEvent.keyboard('{Enter}')
@@ -723,7 +737,7 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:summer')
     await userEvent.keyboard('{Enter}')
-    await screen.findByRole('button', {name: 'Home'})
+    await screen.findByRole('button', {name: 'Browse'})
     const contained = () => {
       for (const button of document.querySelectorAll<HTMLElement>('.gallery-bar button')) {
         const box = button.getBoundingClientRect()
@@ -733,7 +747,7 @@ describe('basic browse', () => {
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320)
     }
     expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
-    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Browse'})).toBeTruthy()
     contained()
     await page.screenshot({path: '.vitest/attachments/reveries-v1-search-320.png'})
     await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
@@ -742,13 +756,13 @@ describe('basic browse', () => {
     await page.screenshot({path: '.vitest/attachments/reveries-v1-selection-320.png'})
   })
 
-  /** Empty results clear to the category root while keeping the submitted draft. */
-  it('clears an empty search to Home without replacing its draft', async () => {
+  /** Empty results clear to Photos while keeping the submitted draft. */
+  it('clears an empty search to Photos without replacing its draft', async () => {
     worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(searchPage(
       new URL(request.url).searchParams.get('q') ? [] : [item()]))))
     renderGallery('/search/tag%3Amissing')
     await userEvent.click(await screen.findByRole('button', {name: 'Clear search'}))
-    await screen.findByRole('heading', {name: '2024'})
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos'))
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('tag:missing')
   })
@@ -1136,9 +1150,9 @@ describe('similar lanes', () => {
   })
 })
 
-/** Home asks for the browser's day and shows the row the server answers. */
+/** Browse asks for the browser's day and shows the row the server answers. */
 describe('on this day', () => {
-  it('sends the local date for the years of Home only', async () => {
+  it('sends the local date for the years of Browse only', async () => {
     window.__homeGallery = {}
     vi.useFakeTimers({toFake: ['Date'], now: new Date(2028, 1, 29, 23, 30)})
     const days: (string | null)[] = []
@@ -1153,7 +1167,7 @@ describe('on this day', () => {
       return HttpResponse.json({offset: 0, total: 1, sections: [
         {key: 'day:2028-02-29', title: 'On this day', count: 2, query: ''}]})
     }))
-    renderGallery('/')
+    renderGallery('/browse/years')
     expect(await screen.findByRole('heading', {name: 'On this day'})).toBeTruthy()
     const card = await screen.findByRole('link', {name: /2024 2 photos/})
     expect(card.getAttribute('href')).toMatch(/\/photos\?q=year%3A2024\+month%3A02\+day%3A29$/)

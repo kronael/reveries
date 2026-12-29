@@ -20,7 +20,7 @@ describe('minimal gallery tasks', () => {
     expect(screen.queryByRole('button', {name: 'Search', expanded: false})).toBeNull()
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos'))
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
@@ -72,7 +72,7 @@ describe('minimal gallery tasks', () => {
       return HttpResponse.json(suggested)
     }))
     renderGallery('/view/one?q=tag:old')
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Photos'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'boat')
     await userEvent.keyboard('{Enter}')

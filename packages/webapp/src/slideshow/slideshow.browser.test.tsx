@@ -39,7 +39,7 @@ describe('slideshow', () => {
     expect(slide()).toBe('two')
     act(() => vi.advanceTimersByTime(1))
     await presented('three')
-    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Photos'})).toBeTruthy()
   })
 
   it('keeps the controls in the bar with no Actions menu and shows the position', async () => {

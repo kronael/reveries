@@ -1,5 +1,5 @@
 /** Phones navigate by a bottom tab bar and open menus as bottom sheets; desktop keeps its bar. */
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { findTile, menuAction, renderGallery } from '../test/gallery'
@@ -34,20 +34,20 @@ function expectSheet() {
 }
 
 describe('phone tab bar', () => {
-  it.each([['/', 'Home'], ['/photos?q=', 'Photos'], ['/search/tag%3Asummer', 'Search'],
-    ['/browse/albums', 'Home'], ['/plugin-status', '']])(
+  it.each([['/', 'Photos'], ['/photos', 'Photos'], ['/search/tag%3Asummer', 'Search'],
+    ['/browse/albums', 'Browse'], ['/photos?q=tag%3Asummer', 'Browse'], ['/plugin-status', '']])(
     'sits at the bottom edge of %s with one current target', async (path, current) => {
       seed()
       await phone(path)
       const bar = within(tabs()!)
       const targets = bar.getAllByRole('button')
-      expect(targets.map(target => target.textContent)).toEqual(['Home', 'Photos', 'Search', 'Settings'])
+      expect(targets.map(target => target.textContent)).toEqual(['Photos', 'Browse', 'Search', 'Settings'])
       expect(targets.filter(target => target.getAttribute('aria-current') === 'page')
         .map(target => target.textContent).join()).toBe(current)
       expect(targets.map(target => target.getBoundingClientRect().width)).toEqual([97.5, 97.5, 97.5, 97.5])
       for (const target of targets) expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(48)
       expect(box('.tab-bar').bottom).toBe(844)
-      for (const name of ['Home', 'Search', 'Settings'])
+      for (const name of ['Photos', 'Browse', 'Search', 'Settings'])
         expect(screen.getAllByRole('button', {name}).filter(node => node.getAttribute('type') !== 'submit')).toHaveLength(1)
     })
 
@@ -66,16 +66,19 @@ describe('phone tab bar', () => {
     expect(tabs()).toBeNull()
   })
 
-  it('moves between Home, Photos and Search', async () => {
+  it('moves between Photos, Browse and Search without redirect bounce on Back', async () => {
     seed()
-    await phone('/photos?q=')
+    const {router} = await phone('/photos')
     await userEvent.click(button('Search'))
-    await waitFor(() => expect(url()).toBe('/'))
+    await waitFor(() => expect(url()).toBe('/search/'))
     expect(document.activeElement).toBe(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
-    await userEvent.click(button('Home'))
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(url()).toBe('/photos'))
+    await userEvent.click(button('Browse'))
+    await waitFor(() => expect(url()).toBe('/browse/years'))
     expect(screen.queryByText('Describe a photo, or choose a tag, folder or date.')).toBeNull()
     await userEvent.click(button('Photos'))
-    await waitFor(() => expect(url()).toBe('/photos?q='))
+    await waitFor(() => expect(url()).toBe('/photos'))
   })
 
   it('never covers the last photo, a panel or the status strip', async () => {
@@ -95,10 +98,10 @@ describe('phone tab bar', () => {
     await waitFor(() => expect(box('.panel').bottom).toBeLessThanOrEqual(top))
   })
 
-  it('drops the All photos category and the site footer', async () => {
+  it('drops the All photos category and the site footer on Browse', async () => {
     seed()
     window.__homeGallery!.user = {username: 'alice', name: 'Alice'}
-    await phone('/')
+    await phone('/browse/years')
     await screen.findByRole('button', {name: 'Albums'})
     expect(screen.queryByRole('button', {name: 'All photos'})).toBeNull()
     expect(screen.queryByRole('contentinfo')).toBeNull()
@@ -141,15 +144,16 @@ describe('phone sheets', () => {
 })
 
 describe('desktop', () => {
-  it('keeps the top bar and its dropdown with no tab bar', async () => {
+  it('keeps the top bar with Photos, Browse, Search and Settings in order', async () => {
     await page.viewport(1440, 900)
     seed()
     window.__homeGallery!.user = {username: 'alice', name: 'Alice'}
     renderGallery('/')
-    await screen.findByRole('button', {name: 'All photos'})
-    expect(tabs()).toBeNull()
-    expect(await screen.findByRole('contentinfo')).toBeTruthy()
-    for (const name of ['Search', 'Settings']) expect(screen.getAllByRole('button', {name})).toHaveLength(1)
+    await findTile('photo-0')
+    const bar = within(tabs()!)
+    expect(bar.getAllByRole('button').map(target => target.getAttribute('title') || target.textContent))
+      .toEqual(['Photos', 'Browse', 'Search', 'Settings'])
+    expect(bar.getByRole('button', {name: 'Photos'}).getAttribute('aria-current')).toBe('page')
     await userEvent.click(button('Settings'))
     expect(box('.menu-actions').width).toBeLessThan(400)
     expect(box('.menu-actions').top).toBeLessThan(80)
@@ -157,27 +161,31 @@ describe('desktop', () => {
       .getByRole('link', {name: 'About'}).getAttribute('href')).toMatch(/\/about$/)
   })
 
-  it('shows one Home button on a list', async () => {
+  it('shows the desktop footer on Browse', async () => {
     await page.viewport(1440, 900)
     seed()
-    renderGallery('/photos?q=')
-    await findTile('photo-0')
-    expect(tabs()).toBeNull()
-    expect(screen.getAllByRole('button', {name: 'Home'})).toHaveLength(1)
-    expect(screen.queryByRole('button', {name: 'Settings'})).toBeNull()
+    window.__homeGallery!.user = {username: 'alice', name: 'Alice'}
+    renderGallery('/browse/years')
+    expect(await screen.findByRole('contentinfo')).toBeTruthy()
+    expect(screen.queryByRole('button', {name: 'All photos'})).toBeNull()
   })
 })
 
-/** One order everywhere: Back, then Home, at the left of every page but Home and the categories. */
-it.each(['/photos', '/photos?q=tag%3Asun', '/view/photo-0', '/map', '/similar/photo-0', '/plugin-status',
-  '/after?q=story%3Aone'])('begins the bar of %s with Back and Home', async path => {
+it.each(['/photos?q=tag%3Asun', '/map', '/similar/photo-0', '/plugin-status',
+  '/after?q=story%3Aone'])('begins the bar of %s with Back', async path => {
+  window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'photo-0'})])}
+  renderGallery(path)
+  await waitFor(() => expect(document.querySelector('.gallery-bar > button')?.getAttribute('aria-label')).toBe('Back'))
+})
+
+it.each(['/view/photo-0', '/play'])('begins the bar of %s with Back and Photos', async path => {
   window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'photo-0'})])}
   renderGallery(path)
   await waitFor(() => expect([...document.querySelectorAll('.gallery-bar > button')].slice(0, 2)
-    .map(button => button.getAttribute('aria-label'))).toEqual(['Back', 'Home']))
+    .map(button => button.getAttribute('aria-label'))).toEqual(['Back', 'Photos']))
 })
 
-it.each(['/', '/search/sun', '/browse/people', '/browse/albums'])('offers no Back on %s', async path => {
+it.each(['/', '/photos', '/search/', '/search/sun', '/browse/people', '/browse/albums'])('offers no Back on %s', async path => {
   window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'photo-0'})])}
   renderGallery(path)
   await waitFor(() => expect(document.querySelector('.gallery-bar button')).not.toBeNull())

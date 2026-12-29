@@ -40,7 +40,7 @@ export function useSearchDraft(
     setSearchText(draft)
     showSearch()
     const path = searchPath(submitted)
-    if (!route.home) go(path)
+    if (!route.search) go(path)
     else if (submitted && route.query !== submitted) {
       save()
       navigate(path, {replace: true, state: location.state})
@@ -49,7 +49,7 @@ export function useSearchDraft(
 
   function submit(query: string) {
     closePanel()
-    if (route.name === 'search') saved.current.draft = route.query
+    if (route.search) saved.current.draft = route.query
     go(query ? searchPath(query) : photosPath(''))
     restoreDraft({draft: query, submitted: query})
   }

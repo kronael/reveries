@@ -291,7 +291,6 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   .sheet-handle { display: flex; align-items: center; justify-content: center; width: 100%; border: 0; touch-action: none; }
   .sheet-handle span { width: 40px; height: 4px; border-radius: 24px; background: var(--ink-2); }
   .gallery-bar { gap: 0; }
-  .in-tabs:first-child + .page-title { padding-left: 12px; }
   .gallery-bar > .avatar { margin-inline: 0 var(--space-2); }
   .page-title small { display: block; line-height: 1.2; }
   .gallery-bar .name-person { display: block; width: fit-content; }
@@ -541,6 +540,10 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 }
 .stream-blank span { background: var(--surface-2); }
 
+.top-tabs { display: flex; align-items: center; gap: 4px; }
+.top-tabs > button { display: grid; place-items: center; padding: 0; width: 48px; height: 48px; flex-shrink: 0; }
+.top-tabs > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.top-tabs > button[aria-current="page"] { color: var(--accent); }
 .tab-bar, .menu-backdrop { display: none; }
 @media (max-width: 767px) {
   .tab-bar {
@@ -555,7 +558,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   }
   .tab-bar > button[aria-current="page"] { color: var(--ink); font-weight: 600; }
   .tab-bar .avatar { width: 24px; height: 24px; }
-  .tabbed :is(.in-tabs, .categories [data-focus="category:all"]) { display: none; }
+  .tabbed .in-tabs { display: none; }
   .tabbed .site-footer { height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
   .gallery-bar:has(.menu-actions), .tab-bar:has(.menu-actions) { z-index: 40; }
   .map-view { isolation: isolate; }

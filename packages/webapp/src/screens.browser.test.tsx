@@ -136,8 +136,8 @@ describe('responsive screens', () => {
     expect(new Set(tools.map(tool => Math.round(tool.getBoundingClientRect().top))).size).toBe(1)
   })
 
-  /** A group's bar begins with Back on a phone too, and the bottom bar stays on Home. */
-  it('begins a group bar with Back and keeps Home current', async () => {
+  /** A group's bar begins with Back on a phone too, and the bottom bar stays on Browse. */
+  it('begins a group bar with Back and keeps Browse current', async () => {
     await page.viewport(390, 844)
     seed()
     window.__homeGallery!.searchQuery = 'tag:summer'
@@ -148,7 +148,7 @@ describe('responsive screens', () => {
     expect(bar.querySelector('button')!.getAttribute('aria-label')).toBe('Back')
     expect(bar.querySelector('.page-title')!.textContent).toBe('Tag summer · 2 photos')
     const tabs = screen.getByRole('navigation', {name: 'Main'})
-    expect(within(tabs).getByRole('button', {name: 'Home'}).getAttribute('aria-current')).toBe('page')
+    expect(within(tabs).getByRole('button', {name: 'Browse'}).getAttribute('aria-current')).toBe('page')
     expect(within(tabs).getByRole('button', {name: 'Photos'}).getAttribute('aria-current')).toBeNull()
   })
 
@@ -157,7 +157,7 @@ describe('responsive screens', () => {
     ['face:seed.1', '/browse/people'], ['(tag:"person/Anna")', '/browse/people'], ['person:m1', '/browse/people'],
     ['path:"Trips/Summer"', '/browse/albums'], ['(year:2024) (tag:summer)', '/browse/albums'],
     ['tag:"journey/2024/Rome"', '/browse/trips'], ['city:Paris', '/browse/places'], ['story:x', '/browse/stories'],
-    ['year:2024', '/'], ['path:"Trash"', '/'], ['tag:"notes about face: paint"', '/browse/albums'],
+    ['year:2024', '/browse/years'], ['path:"Trash"', '/photos'], ['tag:"notes about face: paint"', '/browse/albums'],
   ])('leads back from a linked %s list to %s', async (query, target) => {
     seed()
     // A category the gallery does not have leads on to Home.
@@ -272,26 +272,26 @@ describe('responsive screens', () => {
   })
 
   /** List, viewer and slideshow bars omit Return; viewer Escape restores the list. */
-  it('keeps Home without Return in the bar and leaves the viewer with Escape', async () => {
+  it('keeps Photos without Return in the bar and leaves the viewer with Escape', async () => {
     seed()
     renderGallery('/photos?q=')
     await findTile('photo-0')
     expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
-    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Photos'})).toBeTruthy()
     await userEvent.click(tile('photo-0')!)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
-    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Photos'})).toBeTruthy()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
     await findTile('photo-0')
     await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
     await screen.findByRole('main', {name: 'Slideshow'})
     expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
-    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Photos'})).toBeTruthy()
   })
 
-  it('opens one inline Home search field at desktop width', async () => {
+  it('opens one inline Search field at desktop width', async () => {
     await page.viewport(1200, 800)
     seed(30)
     renderGallery('/')
@@ -301,7 +301,7 @@ describe('responsive screens', () => {
     expect(document.activeElement).toBe(input)
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
     expect(screen.queryByRole('complementary')).toBeNull()
-    expect(await screen.findByRole('heading', {name: '2024'})).toBeTruthy()
+    expect(await screen.findByRole('heading', {name: 'Tags'})).toBeTruthy()
   })
 
   it('keeps phone viewer tools above the photo and supports sheet drag and keyboard-size viewports', async () => {
@@ -317,7 +317,7 @@ describe('responsive screens', () => {
     await waitFor(() => expect(Math.round(panel.getBoundingClientRect().height)).toBe(422))
     expect(document.querySelector('.viewer')!.getBoundingClientRect().height).toBe(height)
     await userEvent.dragAndDrop(screen.getByRole('button', {name: 'Expand panel'}),
-      screen.getByRole('button', {name: 'Home'}))
+      screen.getByRole('button', {name: 'Photos'}))
     await waitFor(() => expect(panel.getBoundingClientRect().height).toBeGreaterThan(700))
     await userEvent.click(screen.getByRole('combobox', {name: 'Add tag'}))
     await page.viewport(390, 430)
@@ -327,7 +327,7 @@ describe('responsive screens', () => {
       expect(box.bottom).toBeLessThanOrEqual(430)
     }
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Photos'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     expect(document.activeElement).toBe(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
   })
@@ -470,13 +470,14 @@ describe('responsive screens', () => {
     })!
     const id = card.closest<HTMLElement>('[data-photo]')!.dataset.photo!
     card.focus()
-    act(() => { fireEvent.click(screen.getByRole('button', {name: 'Home'})) })
+    act(() => { fireEvent.click(screen.getByRole('button', {name: 'Browse'})) })
     await screen.findByRole('heading', {name: '2024'})
     if (changedQuery) {
       await userEvent.click(screen.getByRole('button', {name: 'Search'}))
       await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
       await userEvent.keyboard('{Enter}')
       await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
+      await act(() => router.navigate(-1))
       await act(() => router.navigate(-1))
       await screen.findByRole('heading', {name: '2024'})
     }
@@ -1029,10 +1030,10 @@ describe('part 3 screenshots', () => {
       return page.screenshot({path: `.vitest/attachments/reveries-part3-${name}-${width}.png`})
     }
     window.__homeGallery = {}
-    const home = renderGallery('/')
+    const browse = renderGallery('/browse/years')
     await screen.findByRole('link', {name: /Summer/})
     await shoot('home')
-    home.unmount()
+    browse.unmount()
     seed()
     const photos = renderGallery('/photos?q=')
     await findTile('photo-0')

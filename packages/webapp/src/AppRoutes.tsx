@@ -26,7 +26,7 @@ export function AppRoutes() {
     return () => window.removeEventListener('keydown', keydown)
   })
   if (!route.valid || route.category === 'users' && !window.__homeGallery?.user)
-    return <Redirect to="/" />
+    return <Redirect to="/photos" />
   if (route.name === 'years') return <Redirect to={route.query ? photosPath(route.query) : '/browse/years'} />
   if (route.name === 'faces') return <Redirect to={photosPath(route.query)} />
   if (route.name === 'tags') return <Redirect to="/browse/albums" />
@@ -40,10 +40,10 @@ export function AppRoutes() {
       <div className="gallery-content">
         {route.viewer ? <MediaView /> : route.name === 'map' ? <Suspense><Map /></Suspense> :
           route.name === 'plugin-status' ? <Plugins /> :
-          route.home || route.category ? <Browse /> : <List key={route.query} />}
+          route.category || route.search ? <Browse /> : <List key={route.query} />}
         {panel !== 'search' && <PanelSlot />}
       </div>
-      {tabbed && <TabBar />}
+      {tabbed && <TabBar place="tab" />}
     </>}
   </div>
 }

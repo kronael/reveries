@@ -13,24 +13,24 @@ const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector(
 const listed = () => Array.from(screen.getByRole('complementary', {name: 'Shortcuts panel'})
   .querySelectorAll('dd')).map(node => node.textContent)
 const blur = () => (document.activeElement as HTMLElement | null)?.blur()
-const paths = {any: '/photos?q=tag%3Asummer', list: '/photos?q=tag%3Asummer', home: '/',
+const paths = {any: '/photos?q=tag%3Asummer', list: '/photos?q=tag%3Asummer', top: '/',
   viewer: '/view/one?q=tag%3Asummer', play: '/play?q=tag%3Asummer'}
 type Name = keyof typeof paths
 
 function open(name: Name) {
-  window.__homeGallery = {searchQuery: 'tag:summer', searchPage:
+  window.__homeGallery = {searchQuery: name === 'top' ? '' : 'tag:summer', searchPage:
     {...searchPage(['one', 'two'].map(id => item({id, play: 10}))), slideshow: name === 'play'}}
   return renderGallery(paths[name])
 }
 
 const ready = {any: () => findTile('one'), list: () => findTile('one'),
-  home: () => screen.findByRole('heading', {name: '2024'}),
+  top: () => findTile('one'),
   viewer: () => screen.findByRole('img', {name: 'Trips/Summer image.jpg'}),
   play: () => screen.findByRole('main', {name: 'Slideshow'})}
 
-const common = ['Close', 'Show or hide shortcuts', 'Play slideshow']
+const common = ['Close', 'Show or hide shortcuts', 'Play slideshow', 'Search']
 const labels = {
-  home: [...common, 'Search', 'Move between pictures'],
+  top: [...common, 'Move between pictures'],
   list: ['Close, then back', ...common.slice(1), 'Move between pictures'],
   viewer: ['Close, then back to the photo, then back', 'Show or hide shortcuts', 'Play slideshow',
     'Previous photo. Ctrl goes 10 back, Ctrl+Shift 100', 'Next photo. Ctrl goes 10 on, Ctrl+Shift 100',
@@ -99,7 +99,7 @@ describe('keys', () => {
     await waitFor(() => expect(url()).toBe('/play?q=tag%3Asummer'))
   })
 
-  it.each(['home', 'list', 'viewer', 'play'] as const)(
+  it.each(['top', 'list', 'viewer', 'play'] as const)(
     'lists the %s keys on ? and closes the list on Escape', async name => {
       open(name)
       await ready[name]()
@@ -112,10 +112,10 @@ describe('keys', () => {
       expect(url()).toBe(before)
     })
 
-  it('opens Shortcuts from Settings on Home at 390 px', async () => {
+  it('opens Shortcuts from Settings on Photos at 390 px', async () => {
     await page.viewport(390, 844)
-    open('home')
-    await ready.home()
+    open('top')
+    await ready.top()
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Shortcuts'}))
     expect(await screen.findByRole('complementary', {name: 'Shortcuts panel'})).toBeTruthy()
@@ -162,7 +162,7 @@ describe('keys', () => {
     worker.use(http.get('*/api/plugins.json', () => HttpResponse.json({data: []})))
     renderGallery('/plugin-status')
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close, then back', 'Show or hide shortcuts']))
+    await waitFor(() => expect(listed()).toEqual(['Close, then back', 'Show or hide shortcuts', 'Search']))
   })
 
   it.each(rows.flatMap(row => 'button' in row ? [[row.button, row.screen] as const] : []))(
@@ -181,16 +181,12 @@ describe('keys', () => {
     expect(await screen.findByRole('button', {name: 'Pause'})).toBeTruthy()
   })
 
-  it('walks Home, Tab, Enter, p, the arrows, ? and Escape by keyboard only', async () => {
+  it('walks Photos, p, the arrows, ? and Escape by keyboard only', async () => {
     window.__homeGallery = {searchQuery: ''}
     worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json({
       ...searchPage(['one', 'two', 'three'].map(id => item({id, play: 10}))),
       slideshow: new URL(request.url).searchParams.has('slideshow')})))
     renderGallery('/')
-    for (let tab = 0; tab < 20 && !document.activeElement?.matches('[data-focus="category:all"]'); tab++)
-      await userEvent.tab()
-    await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(url()).toBe('/photos?q='))
     await findTile('one')
     blur()
     await userEvent.keyboard('p')
@@ -205,7 +201,7 @@ describe('keys', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('complementary', {name: 'Shortcuts panel'})).toBeNull())
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(url()).toBe('/photos?q='))
+    await waitFor(() => expect(url()).toBe('/'))
   })
 })
 
@@ -266,9 +262,9 @@ describe('arrows on lists of rows', () => {
     await arrow('Up', 'Month 8 a')
   })
 
-  it('walks from Home into the category strip and back', async () => {
+  it('walks from Browse into the category strip and back', async () => {
     library()
-    renderGallery('/')
+    renderGallery('/browse/years')
     await screen.findAllByRole('link', {name: /^Open photo \d+ from Month 1$/})
     blur()
     await arrow('Right', 'Month 1 a')
@@ -279,17 +275,15 @@ describe('arrows on lists of rows', () => {
     await userEvent.keyboard('{ArrowLeft}')
     expect(category()).toBe('category:years')
     await arrow('Down', 'Month 1 a')
-    await userEvent.keyboard('{Escape}')
-    expect(url()).toBe('/')
   })
 
   it('goes back from a list with Escape', async () => {
     library()
-    renderGallery('/')
+    renderGallery('/browse/years')
     await userEvent.click(await screen.findByRole('button', {name: 'stories'}))
     await waitFor(() => expect(url()).toBe('/browse/stories'))
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(url()).toBe('/'))
+    await waitFor(() => expect(url()).toBe('/browse/years'))
   })
 
   it('passes a row without pictures', async () => {
@@ -316,7 +310,7 @@ describe('arrows on lists of rows', () => {
     await stories()
     blur()
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close, then back', 'Show or hide shortcuts', 'Move between pictures']))
+    await waitFor(() => expect(listed()).toEqual(['Close, then back', 'Show or hide shortcuts', 'Search', 'Move between pictures']))
     await userEvent.keyboard('{Escape}')
     await page.viewport(390, 844)
     await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
@@ -327,8 +321,8 @@ describe('arrows on lists of rows', () => {
 
 describe('menu focus', () => {
   it('closes Settings when focus leaves it and returns focus to Settings on Escape', async () => {
-    open('home')
-    await ready.home()
+    open('top')
+    await ready.top()
     const settings = screen.getByRole('button', {name: 'Settings'})
     settings.focus()
     await userEvent.keyboard('{Enter}')

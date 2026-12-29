@@ -104,7 +104,7 @@ test('the owner sees the hidden photos that a member does not', async ({ browser
 test('a member walks through stories on a phone by touch', async ({ browser }) => {
   const { page, leaveNoTrace } = await visit(browser, phone)
 
-  await page.goto('./')
+  await page.goto('browse/years')
   await page.getByRole('button', { name: 'Stories', exact: true }).tap()
   await expect(rows(page).getByRole('heading')).toHaveText(months)
   await expect(row(page, 'June 2026')).toContainText('4 photos')
@@ -152,7 +152,7 @@ test('a link to a hidden photo shows a member nothing', async ({ browser }) => {
   for (const id of secretIds) expect((await context.request.get(`api/entry/${id}`)).status()).toBe(404)
   const page = await context.newPage()
   await page.goto(`view/${secretIds[1]}?${new URLSearchParams({ q: story('2026-03') })}`)
-  await expect(page.getByRole('button', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Photos' })).toBeVisible()
   await expect(page.locator('.viewer img')).toHaveCount(0)
   await context.close()
 })
@@ -161,7 +161,7 @@ test('a member walks through stories on a TV with keys only', async ({ browser }
   const { page, leaveNoTrace } = await visit(browser, tv)
   const press = key => page.keyboard.press(key)
 
-  await page.goto('./')
+  await page.goto('browse/years')
   const stories = page.getByRole('button', { name: 'Stories', exact: true })
   await expect(stories).toBeVisible()
   await expect(page.locator('a.group-card').first()).toBeVisible()

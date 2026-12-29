@@ -21,7 +21,6 @@ function useGallery() {
   const phone = useBodyDimensions().width < 768
   const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(new Set())
   const editable = !config.shareSession
-  const canSearch = route.home
 
   // The page starts loading before saved position restoration resets its window.
   const windowPage = usePage(route.query, route.id, route.name === 'play')
@@ -41,13 +40,13 @@ function useGallery() {
     (): void => panels.closeSelectionPanels(),
     (): void => panels.openPanel(null, true),
   )
-  const panels = usePanels(location, route.viewer, canSearch, editable, selection.selectMode, clearSelection)
+  const panels = usePanels(location, route.viewer, route.name === 'search', editable, selection.selectMode, clearSelection)
   const fullEntry = useFullEntry(route.id)
   const refreshAll = useGalleryRefresh(config, route, windowPage, save, fullEntry.retryEntry)
 
   return {
     ...position, ...navigation, ...windowPage, ...preferences, ...tagWrites, ...selection, ...fullEntry,
-    phone, locationKey: location.key, route, config, editable, canSearch,
+    phone, locationKey: location.key, route, config, editable,
     panel: panels.panel, openPanel: panels.openPanel, availablePanels: panels.availablePanels,
     menu: panels.menu, setMenu: panels.setMenu, chrome: panels.chrome, setChrome: panels.setChrome,
     searchText: search.searchText, setSearchText: search.setSearchText, searchHome: search.searchHome,

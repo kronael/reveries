@@ -5,7 +5,7 @@ import { photosPath } from '../routes'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
 
-export function Menu({place}: {place: 'tab' | 'bar'}) {
+export function Menu({place}: {place: 'tab' | 'settings' | 'actions'}) {
   const {route, config, page, panel, editable, openPanel, go, startSelection,
     tagWrites, menu, setMenu, back, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
@@ -13,7 +13,7 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
   const shareSession = window.__homeGallery?.shareSession
   const tab = place === 'tab'
   const open = menu === place
-  const settings = tab || route.home && !route.query
+  const settings = place !== 'actions'
   const label = settings ? 'Settings' : 'Actions'
   const ref = useRef<HTMLDivElement>(null)
   const merged = user && editable && /\bperson:([\w-]+)/.exec(route.query)?.[1]
@@ -30,7 +30,7 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
     setMenu('')
     ref.current!.querySelector('button')!.focus()
   }
-  return <div className={`menu ${settings && !tab ? 'in-tabs' : ''}`} ref={ref}
+  return <div className="menu" ref={ref}
     onBlur={event => { if (open && event.relatedTarget && !ref.current?.contains(event.relatedTarget)) setMenu('') }}>
     <button className={tab ? undefined : 'icon'} aria-label={label} title={label} aria-expanded={open}
       onClick={() => { if (panel === 'search') openPanel(null, true); setMenu(open ? '' : place) }}>{settings && user?.picture
@@ -57,12 +57,12 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
           <label><input type="checkbox" checked={showAnnotations}
             onChange={event => setShowAnnotations(event.target.checked)} /> Show found faces and objects</label>
         </details></> : <>
-        {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
+        {editable && route.name !== 'map' && !route.search && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
         {route.name !== 'map' && !route.category && page.total > 0 && !page.inTrash &&
           config.sources?.some(source => source.downloadable) &&
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}
-        {route.query && !page.story && page.total > 0 && ['', 'search', 'photos'].includes(route.name) &&
+        {route.query && !page.story && page.total > 0 && (route.search || route.name === 'photos') &&
           !page.inTrash &&
           <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Show as stories</button>}
         {merged && <button onClick={() => void changePersonMerge({undo: merged}).then(back)

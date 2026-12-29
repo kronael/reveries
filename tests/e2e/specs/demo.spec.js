@@ -102,9 +102,9 @@ if (process.env.DEMO_PHASE === 'restart') {
       page.on('response', response => {
         if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
       })
-      await page.goto('./')
+      await page.goto('browse/years')
       const categories = page.getByRole('navigation', { name: 'Photo categories' })
-      for (const name of ['Years', 'People', 'Stories', 'Trips', 'Albums', 'Places', ...mobile ? [] : ['All photos']]) {
+      for (const name of ['Years', 'People', 'Stories', 'Trips', 'Albums', 'Places']) {
         await expect(categories.getByRole('button', { name, exact: true })).toBeVisible()
       }
       for (const [category, titles] of [
@@ -138,7 +138,7 @@ if (process.env.DEMO_PHASE === 'restart') {
         await page.goto('browse/people')
       }
       await expect(page.locator('.group-card').getByText('Demo C', { exact: true }).first()).toBeVisible()
-      await page.goto('./')
+      await page.goto('browse/years')
       await categories.getByRole('button', { name: 'Albums', exact: true }).click()
       const folder = page.locator('[data-group="folder:family/beach"]')
       await expect(folder).toContainText('family/beach')

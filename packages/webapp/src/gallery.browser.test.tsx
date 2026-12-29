@@ -66,7 +66,7 @@ describe('gallery routes', () => {
     await waitFor(() => expect(sort.value).toBe('filename desc'))
   })
 
-  it.each(['/search/', '/?q='])('replaces only the authored clause on a Search reload at %s', async path => {
+  it.each(['/search/', '/photos?q='])('replaces only the authored clause on a reload at %s', async path => {
     seed()
     const filter = '  tag:"😀 order by date"'
     const custom = `${filter} order by width asc`
@@ -82,10 +82,12 @@ describe('gallery routes', () => {
     await userEvent.selectOptions(sort, 'ctime asc')
     await waitFor(() => expect(sort.value).toBe('ctime asc'))
     const url = screen.getByLabelText('Current URL')
-    expect(decodeURIComponent(url.textContent!.slice('/search/'.length))).toBe(`${filter} order by ctime asc`)
+    const current = () => path === '/search/' ? decodeURIComponent(url.textContent!.slice('/search/'.length))
+      : new URLSearchParams(url.textContent!.split('?')[1]).get('q')
+    expect(current()).toBe(`${filter} order by ctime asc`)
     await userEvent.selectOptions(sort, '')
     await waitFor(() => expect(sort.value).toBe(''))
-    expect(decodeURIComponent(url.textContent!.slice('/search/'.length))).toBe(filter)
+    expect(current()).toBe(filter)
   })
 
   it('omits Sort by for an album share session on Photos', () => {
@@ -95,15 +97,16 @@ describe('gallery routes', () => {
     expect(screen.queryByRole('combobox', {name: 'Sort by'})).toBeNull()
   })
 
-  it.each([['/', true], ['/photos', false], ['/search/tag%3Asummer', false]] as const)(
-    'shows the signed-in footer on %s only when expected', (path, footer) => {
+  it.each([['/browse/years', true], ['/', false], ['/photos', false], ['/search/tag%3Asummer', false]] as const)(
+    'shows the signed-in footer on %s only when expected', async (path, footer) => {
       seed()
       window.__homeGallery!.user = {username: 'alice', name: 'Alice'}
       renderGallery(path)
-      expect(!!screen.queryByRole('contentinfo')).toBe(footer)
+      if (footer) expect(await screen.findByRole('contentinfo')).toBeTruthy()
+      else expect(screen.queryByRole('contentinfo')).toBeNull()
     })
 
-  it.each(['/', '/browse/albums', '/view/one', '/play'])(
+  it.each(['/browse/albums', '/search/', '/view/one', '/play'])(
     'omits Sort by on %s', path => {
       seed()
       renderGallery(path)
@@ -356,7 +359,6 @@ describe('gallery routes', () => {
     }))
     renderGallery(path)
     expect(screen.queryByRole('textbox')).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     const field = screen.getByRole('textbox', {name: 'Search photos, tags, places'})
     await userEvent.fill(field, 'red boat order by date asc')
@@ -380,20 +382,21 @@ describe('gallery routes', () => {
     let tags = [tag('@alice/dog'), tag('summer')]
     worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({...suggested, tags})))
     renderGallery('/')
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    const searchTab = () => within(screen.getByRole('navigation', {name: 'Main'})).getByRole('button', {name: 'Search'})
+    await userEvent.click(searchTab())
     const field = screen.getByRole('textbox', {name: 'Search photos, tags, places'})
     await userEvent.fill(field, 'dog')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/search/tag%3A%22%40alice%2Fdog%22'))
     tags = [tag('@alice/Sunday walk'), tag('summer')]
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.click(searchTab())
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'Sunday walk')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/search/tag%3A%22%40alice%2FSunday%20walk%22'))
     tags = [tag('@alice/dog'), tag('@bob/dog')]
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.click(searchTab())
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'dog')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/dog'))
@@ -412,7 +415,7 @@ describe('gallery routes', () => {
     await userEvent.keyboard('{Enter}')
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
     await delay(800)
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/photos')
   })
 
   it('RV102/RV165: ignores stored query and selection on a fresh home visit', async () => {
@@ -693,7 +696,7 @@ describe('gallery routes', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
-  it('reaches a failed tag change from Home Settings', async () => {
+  it('reaches a failed tag change from Settings', async () => {
     seed()
     const events: TagEvent[] = []
     worker.use(http.post('*/api/events', async ({request}) => {
@@ -708,7 +711,6 @@ describe('gallery routes', () => {
     await userEvent.keyboard('{Enter}')
     await screen.findByRole('alert')
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Unsaved tags (1)'}))
     await userEvent.click(await screen.findByRole('button', {name: /^Retry adding holiday to/}))
@@ -864,8 +866,8 @@ describe('gallery routes', () => {
     expect(document.querySelector('.selection-actions [role="status"]')?.textContent).toBe('1 selected')
   })
 
-  /** Home, map, category and single-photo routes offer no album download. */
-  it.each(['/', '/map?q=tag%3Asummer',
+  /** Empty search, map, category and single-photo routes offer no album download. */
+  it.each(['/search/', '/map?q=tag%3Asummer',
     '/browse/albums', '/view/one'])(
     'omits Download as ZIP on %s', async path => {
       seed()
@@ -916,7 +918,6 @@ describe('gallery routes', () => {
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
     renderGallery('/photos?q=tag%3Aold')
     await findTile('two')
-    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'tag:new')
     await userEvent.keyboard('{Enter}')
@@ -978,7 +979,7 @@ describe('empty list actions', () => {
     await screen.findByText('There are no photos here.')
     await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
     expect(screen.queryByRole('button', {name: 'Select photos'})).toBeNull()
-    expect(screen.getByRole('button', {name: 'Back to Home'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Back to Photos'})).toBeTruthy()
   })
 })
 

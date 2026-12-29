@@ -18,10 +18,6 @@ export function useGalleryNavigation(
     navigate(path, {state: {previous: location.key, returnTo: location.pathname + location.search}})
   }
 
-  function home() {
-    if (!route.home || route.query) go('/')
-  }
-
   function openItem(id: string) {
     lastViewed.current = id
     go(viewerPath(id, route.query))
@@ -32,7 +28,7 @@ export function useGalleryNavigation(
     if (location.state?.previous) navigate(-1)
     else {
       const fallback = route.viewer || route.name === 'play' && route.query ? photosPath(route.query)
-        : route.name === 'photos' && route.query ? groupHome(route.query) : '/'
+        : route.name === 'photos' && route.query ? groupHome(route.query) : '/photos'
       navigate(location.state?.returnTo || fallback, {replace: true})
     }
   }
@@ -53,5 +49,5 @@ export function useGalleryNavigation(
     if (result) navigate(viewerPath(result.id, route.query), {replace: true, state: location.state})
   }
 
-  return {go, home, openItem, back, index, move}
+  return {go, openItem, back, index, move}
 }

@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 import type { BrowseRow } from '../api/models'
-import { photosPath } from '../routes'
 
 interface CategoriesProps {
   rows: BrowseRow[]
@@ -19,10 +18,9 @@ export function Categories({rows, category}: CategoriesProps) {
     if (button) { button.focus({preventScroll: true}); focused.current = locationKey; finishRestore() }
   }, [rows, locationKey])
   return <nav ref={ref} className="categories" data-position="categories" aria-label="Photo categories">
-    {rows.filter(row => row.key !== 'users').map(row =>
+    {rows.map(row =>
       <button key={row.key} data-focus={`category:${row.key}`}
-        aria-current={category === row.key ? 'page' : undefined} onClick={() => go(row.key === 'all'
-          ? photosPath(row.query) : row.key === 'years' ? '/' : `/browse/${row.key}`)}>
+        aria-current={category === row.key ? 'page' : undefined} onClick={() => go(`/browse/${row.key}`)}>
         {row.title}
       </button>)}
   </nav>

@@ -1,11 +1,12 @@
 import type { App } from './AppContext'
 import { viewerPath } from './routes'
 
-type Screen = 'any' | 'home' | 'list' | 'viewer' | 'play'
+type Screen = 'any' | 'top' | 'list' | 'viewer' | 'play'
 export type Row = {keys: string[], label: string, screen: Screen, when?: (app: App) => boolean} &
   ({button: string} | {run: (app: App, event: KeyboardEvent) => void})
 
 export const canPlay = (app: App) => !app.selectMode && !app.route.category &&
+  !(app.route.search && !app.route.query) &&
   !['map', 'play', 'plugin-status'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
 const canMove = (app: App) => app.page.total > 1 || !!app.page.story
 const hasRows = (app: App) => !app.menu && !!document.querySelector('.year-sections, .photo-row') &&
@@ -102,7 +103,8 @@ export const rows: Row[] = [
     when: app => !!app.menu || !!app.panel || app.selectMode, run: close},
   {keys: ['?'], label: 'Show or hide shortcuts', screen: 'any', run: app => app.openPanel('help', true)},
   {keys: ['p', 'MediaPlayPause'], label: 'Play slideshow', screen: 'any', when: canPlay, button: 'Play slideshow'},
-  {keys: ['/'], label: 'Search', screen: 'home', when: app => app.canSearch && !app.selectMode, run: search},
+  {keys: ['/'], label: 'Search', screen: 'any',
+    when: app => !app.selectMode && !app.route.viewer && app.route.name !== 'play', run: search},
   {keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], label: 'Move between pictures',
     screen: 'any', when: hasRows, run: (_, event) => moveCard(event.key)},
   {keys: ['Escape'], label: 'Back', screen: 'list', run: app => app.back()},
@@ -127,7 +129,8 @@ export const rows: Row[] = [
 ]
 
 function screenOf(route: App['route']): Screen {
-  return route.name === 'play' ? 'play' : route.viewer ? 'viewer' : route.home ? 'home' : 'list'
+  return route.name === 'play' ? 'play' : route.viewer ? 'viewer'
+    : route.search || route.name === 'photos' && !route.query ? 'top' : 'list'
 }
 
 export function active(row: Row, app: App) {

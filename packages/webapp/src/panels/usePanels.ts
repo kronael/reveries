@@ -13,7 +13,7 @@ export function usePanels(
   clearSelection: () => void,
 ) {
   const [panel, setPanel] = useState<Panel>(null)
-  const [menu, setMenu] = useState<'' | 'bar' | 'tab'>('')
+  const [menu, setMenu] = useState<'' | 'tab' | 'settings' | 'actions'>('')
   const [chrome, setChrome] = useState(true)
   const availablePanels = panels.filter(({id}) => {
     if (id === 'search') return canSearch
