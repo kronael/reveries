@@ -58,8 +58,9 @@ icon and uses the accent for explicit order. The category strip underlines
 the current choice in `--ink` and shows other labels in `--ink-2`.
 
 The desktop bar and phone tab bar both put Photos, Browse, Search and Settings
-in that order. The phone bar puts a 24 px icon above a 13 px label in a target at least
-56 px high. The current tab uses `--ink` on phones and `--accent` on desktop. A profile picture replaces the
+in that order. The desktop bar shows the first three as words, after a line that
+parts them from the actions of the page. The phone bar puts a 24 px icon above a 13 px label in a target at least
+56 px high. The current tab uses `--ink` and bold text. A profile picture replaces the
 gear in a 32 px circle up top or 24 px in the tab bar.
 
 The quick slider at the right edge is a 2 px translucent line in a 44 px wide

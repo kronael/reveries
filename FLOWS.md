@@ -29,7 +29,7 @@ dates and pictures. Text matches come first. Submit an empty field for
 All photos. A failed search leaves the input in place.
 
 While you edit, the results below still belong to the last search. Clear
-search returns to suggestions. Reopen Search to resume the draft and
+search returns to all photos. Reopen Search to resume the draft and
 results. Back restores your earlier search and position.
 
 Use Sort by to pick a direction for Photo date, File name, File modified
@@ -144,8 +144,8 @@ sessions](ARCHITECTURE.md#users-live-in-one-file-the-server-owns).
 Use Access to compare visible photos. Under Links you can open a shared
 photo or stop sharing it.
 
-**Invite a new member.** On a folder, album, tag, place, trip, year or named
-person list, choose Invite people to these photos in Actions to open the form
+**Invite a new member.** On the list of a folder, tag, place, date or named
+person, choose Invite people to these photos in Actions to open the form
 with the filter filled in. Or open Invites and choose Create invite, then either
 tick All photos or enter a filter. The form shows the
 address of the invite. Its last part is random. You can type a name such as

@@ -225,9 +225,9 @@ them and exits 0. A range of `bytes=-0` returns 416 with `Content-Range: bytes *
   total, offset, limit, `title` and month offsets in date order. Face searches
   and lists of one person set `nameable`. A list of one person has that
   person's `face`, and their `name`, also as `title`, once they have one.
-  For an admin who can create invites, fixed-rule lists outside Trash also set
-  `inviteFilter` with the query stripped of sort order (excluding bare text,
-  stories, `similar:`, `face:`, `person:`, `semantic:` and `tag:hidden`). If `around` names a hidden or missing
+  For an admin who can create invites, a list of folders, tags, places or dates
+  also sets `inviteFilter`, the query without its sort order. Trips have none,
+  because new photos can change their name. If `around` names a hidden or missing
   entry, paging uses `offset`. See [Stories](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
   and [slideshow timing](#the-slideshow-plays-any-list-the-stream-can-show).
 - [Suggestions](go/cmd/reveries/suggest.go) `GET /api/suggest.json` lists tags,

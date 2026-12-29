@@ -88,7 +88,7 @@ End move it.
 A numbered badge opens a burst of similar shots in place. A long name takes
 two lines of a phone's bar at most. Depending on access, the bar offers Play
 and Actions. Look there for Select photos, Invite people to these photos (for
-admins on a rule-based list outside Trash), Download as ZIP, Show on map and, on a
+admins on the list of a folder, tag, place, date or named person), Download as ZIP, Show on map and, on a
 filtered list outside Trash, Show as stories. Map (`/map`) shows photo markers and a status message above
 the attribution links. Actions offers Show photos.
 
