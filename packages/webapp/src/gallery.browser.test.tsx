@@ -856,7 +856,7 @@ describe('gallery routes', () => {
     await userEvent.click(await screen.findByRole('button', {name: 'Actions'}))
     await userEvent.click(screen.getByRole('button', {name: 'Download as ZIP'}))
     expect(zipForm().fields.q).toBe('tag:summer')
-    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
     expect(screen.queryByRole('button', {name: 'Download'})).toBeNull()
     await userEvent.click(await findTile('photo-1'))
     await userEvent.click(screen.getByRole('button', {name: 'Download'}))

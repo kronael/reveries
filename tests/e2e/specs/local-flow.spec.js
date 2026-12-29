@@ -406,7 +406,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await expect(photo(mobilePage, 'golden-retriever.jpg')).toBeVisible()
   await photo(mobilePage, 'golden-retriever.jpg').click()
   await expect(mobilePage.getByRole('button', {name: /Next photo|Previous photo/})).toHaveCount(0)
-  await expect(mobilePage.getByRole('button', {name: 'Photos'})).toBeVisible()
+  await expect(mobilePage.getByRole('button', {name: 'Photos', exact: true})).toBeVisible()
   await expect(mobilePage.getByRole('button', {name: 'Return'})).toHaveCount(0)
   await expect(mobilePage.locator('.gallery-bar')).toHaveJSProperty('offsetTop', 0)
   await expect(mobilePage.locator('.status-strip')).toHaveCount(0)
