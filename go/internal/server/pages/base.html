@@ -25,6 +25,8 @@ h1 { font: 400 clamp(32px, 5vw, 44px)/1.15 "Source Sans 3", system-ui, sans-seri
 h2 { font-size: 18px; margin: 0 0 8px; }
 p { margin: 8px 0; }
 section { border-top: 1px solid var(--line); padding-block: 16px; }
+section > :last-child { margin-bottom: 0; }
+section > .button { width: fit-content; }
 main:has(.short-form) { max-width: 480px; }
 .short-form { margin-top: 20px; }
 .sign-in button { width: 100%; margin-top: 8px; }
@@ -58,6 +60,8 @@ input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 4px; bor
 label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; }
 input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--accent); }
 button { cursor: pointer; }
+::placeholder { color: var(--ink-2); opacity: 1; }
+input + button { margin-top: 8px; }
 textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; border: 1px solid var(--ink-2); border-radius: 3px; background: var(--bg); color: var(--ink); font: inherit; word-break: break-all; resize: none; field-sizing: content; }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px 0; padding: 0; border: 0; }
 .tiles legend { padding: 0; color: var(--ink-2); }
@@ -83,7 +87,7 @@ code { overflow-wrap: anywhere; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--bg); }
-tbody th[scope="row"] { min-width: 112px; max-width: 35vw; white-space: normal; overflow-wrap: anywhere; }
+tbody th[scope="row"] { min-width: 112px; max-width: 48vw; white-space: normal; overflow-wrap: break-word; }
 thead th, .group th { background: var(--surface); color: var(--ink-2); font-weight: 600; }
 main:has(.console) { max-width: 1080px; }
 .console { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 32px; }
@@ -104,7 +108,8 @@ main:has(.console) { max-width: 1080px; }
 .box dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 24px; max-width: none; margin: 0; }
 .box dt { color: var(--ink-2); font-size: 14px; }
 .box dd { margin: 0; overflow-wrap: anywhere; }
-.box .button { max-width: 280px; }
+.box dl > :has(code) { grid-column: 1 / -1; }
+.box .button { width: auto; max-width: 280px; }
 .list > .note { padding: 8px 16px; }
 .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) repeat(2, minmax(0, 1.4fr)); align-items: center; gap: 4px 12px; min-height: 56px; padding: 8px 16px; color: var(--ink); text-decoration: none; }
 .row + .row { border-top: 1px solid var(--line); }
@@ -124,7 +129,6 @@ a.row:hover { background: var(--surface); }
   html:has(.console) { scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .box dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .box dl > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .box dl > :has(code) { grid-column: 1 / -1; }
   .box .note { font-size: 14px; }
   .box .button { max-width: none; }
   .console-nav { position: fixed; z-index: 1; inset: auto 0 0; flex-direction: row; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
@@ -143,7 +147,8 @@ body > main { width: 100%; }
   border-top: 1px solid var(--line); padding-block: 8px; font-size: 14px;
 }
 body:has(.console) .site-footer { width: min(calc(100% - 40px), 1040px); }
-.site-footer a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; color: var(--ink-2); text-decoration: none; }
+body:has(.short-form) .site-footer { width: min(calc(100% - 40px), 440px); }
+.site-footer a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; color: var(--ink-2); text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; }
 @media (max-width: 379px) {
   .site-footer { display: grid; grid-template-columns: repeat(3, 1fr); }

@@ -21,8 +21,9 @@ square picture the server cuts, and a 32 px circle in a list's bar. Other covers
 two share it side by side, three split the right half again and four take
 a quarter each. Keep empty cells in place with a neutral background.
 
-Put the name and muted count below the cover. Folder and tag cards say
-Folder or Tag before the count. Hover underlines the name without enlarging
+Put the name below the cover and the muted count on a line of its own. The
+count of a heading or a list's title stands right beside it. Folder and tag
+cards say Folder or Tag before the count. Hover underlines the name without enlarging
 the photo. A 6 px accent outline makes keyboard focus visible across a room.
 
 People is a grid with 8 px column gaps, three columns below 768 px and columns
@@ -39,7 +40,8 @@ ends the last page. On phones the collapsed footer remains a snap target.
 
 Photo and search grids scroll freely. Justify rows with 2 px gaps. Aim for
 150 to 260 px high on desktop and 90 to 150 px on phones. Mostly portrait
-rows can reach 320 and 200 px respectively. Tiles and covers share
+rows can reach 320 and 200 px respectively. A last row that is nearly full
+fills the width too, up to a quarter higher. Tiles and covers share
 `--tile-radius`. Hover adds a fine inset frame and a selection ring. A
 selected tile has a filled check circle and a 3 px accent outline. A black
 badge at bottom right counts the shots in a burst.
@@ -48,7 +50,9 @@ badge at bottom right counts the shots in a burst.
 
 Give controls at least 44 px of space. The title takes the space before the
 actions on its right. Bar icons have accessible names and 48 px square
-targets without borders or fill. Use `--surface-2` on hover and for an open
+targets without borders or fill. The first sign or word of a bar stands 16 px
+from the edge, and on Home and its categories at the edge of the column. The
+bar stays at the top of every category, so the strip never moves. Use `--surface-2` on hover and for an open
 menu, and accent rings on focus. Sort by places a native select over the
 icon and uses the accent for explicit order. The category strip underlines
 the current choice in `--ink` and shows other labels in `--ink-2`.
@@ -104,7 +108,7 @@ It hides with the bar.
 
 The viewer scrolls vertically. The photo sticks to the top at full height.
 Past 64 px it shrinks to `45dvh` over 200 ms, instantly with animations
-off. The toolbox follows its lower edge. Details uses a 720 px column with
+off, and stands below the bar on a screen over 480 px high. The toolbox follows its lower edge. Details uses a 720 px column with
 96 px top padding and fills at least one viewport. Comments use 18 px text
 with author and date below.
 
@@ -149,7 +153,8 @@ two columns with long fields such as link addresses across both. Below
 `:root` uses `color-scheme: dark` for native controls and scrollbars. Each
 screen has one vertical scroller with the shared gutter. The grid fills
 its content width. Search suggestions above results scroll separately
-past 45% of screen height, 75% on phones.
+past 45% of screen height, 75% on phones. On Home they take the height they
+need and the rows below make way.
 
 Use locally bundled Source Sans 3 at 16 px for body text and 14 px for
 counts. Write “1 photo” or “203 photos”. Keep the same colour and photo

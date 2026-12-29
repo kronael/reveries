@@ -26,9 +26,9 @@
 </form>
 <script src="passkey.js" defer></script>{{end}}
 <section>
-  <h2>Name</h2>
+  <h2 id="name">Name</h2>
   <form method="post" action="account">
-    <label>Name<input name="name" value="{{.Name}}" autocomplete="name"></label>
+    <input name="name" value="{{.Name}}" autocomplete="name" aria-labelledby="name">
     <button class="primary" type="submit">Save name</button>
   </form>
 </section>

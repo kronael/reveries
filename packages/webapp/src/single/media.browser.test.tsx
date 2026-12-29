@@ -38,10 +38,13 @@ describe('media elements', () => {
 
   /** A link to a photo that is gone or hidden says so once; loading it again cannot help. */
   it('says once that a missing photo is not found, without Retry', async () => {
-    window.__homeGallery = {searchQuery: '', searchPage: searchPage([])}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(
-      {error: {code: 404, message: 'entry not found'}}, {status: 404})))
+      {error: {code: 404, message: 'entry not found'}}, {status: 404})),
+    http.get('*/api/search.json', () => HttpResponse.json(
+      {error: {code: 400, message: 'invalid around id'}}, {status: 400})))
     renderGallery('/view/missing')
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Photo not found.'))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe('Photo not found.')
     expect(screen.getAllByText('Photo not found.')).toHaveLength(1)

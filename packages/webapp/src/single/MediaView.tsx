@@ -86,7 +86,7 @@ export function MediaView() {
 
   return <main ref={viewer} className="viewer" data-details={details || undefined}
     data-zoomed={zoom > 1 || undefined} onScroll={event => setDetails(event.currentTarget.scrollTop > 64)}>
-    {(error || entryError) && <p role="alert">{error || entryError}
+    {(error || entryError) && <p role="alert">{entryError || error}
       {entryError && entryError !== photoNotFound && <button onClick={app.retryEntry}>Retry</button>}</p>}
     {media && failed === media.id && <p role="alert">Photo couldn't load.
       <button onClick={() => setFailed('')}>Retry</button></p>}

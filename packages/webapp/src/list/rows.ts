@@ -46,6 +46,8 @@ export function rowsOf(items: Item[], {width, padding, minHeight, maxHeight, max
       close(targetHeight(), space())
     } else close(minHeight, space())
   }
-  if (ratios.length) close(targetHeight())
+  const full = Math.round(space() / sum(ratios)) // a last row that is nearly full fills the width too
+  if (full <= targetHeight() * 1.25) close(full, space())
+  else if (ratios.length) close(targetHeight())
   return rows
 }

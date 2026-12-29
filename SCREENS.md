@@ -199,7 +199,7 @@ Trash. Edit tags, Download and another move to Trash are unavailable.
 
 Select photos, a tile's check circle, Shift-click or a long press starts a
 selection. Shift-click selects a range. Browsing alone selects nothing.
-The bar wraps on phones and highlights Done. It shows the count and offers
+The bar highlights Done and wraps on phones. It shows the count and offers
 Select all loaded or Clear selection, Same moment and permitted actions.
 
 Edit tags replaces the bar with a count, up to eight thumbnails, Add tag,

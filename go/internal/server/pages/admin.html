@@ -219,7 +219,7 @@
     <div><dt>Shared by</dt><dd>{{.User}}</dd></div>
     <div><dt>Expires</dt><dd>{{.Expires}}</dd></div>
   </dl>
-  <label>Photo link<input readonly value="{{.URL}}"></label>
+  <label>Photo link<textarea readonly rows="2">{{.URL}}</textarea></label>
   <a class="button" href="{{$.AssetBase}}view/{{.Photo}}">Open the photo in the gallery</a>
 </section>
 <section class="box">

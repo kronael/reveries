@@ -261,7 +261,7 @@ describe('basic browse', () => {
       expect(found).toBeTruthy()
       return found!
     })
-    card.scrollIntoView({block: 'center'})
+    card.scrollIntoView({block: 'nearest'})
     const top = card.getBoundingClientRect().top
     await userEvent.click(card)
     await userEvent.click(await screen.findByRole('button', {name: 'Back'}))
