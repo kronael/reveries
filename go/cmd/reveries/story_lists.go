@@ -69,7 +69,8 @@ func (gallery *Gallery) storyList(
 		if err != nil {
 			return nil, "", err
 		}
-		list = stories.Build(visible.Entries)
+		user, _ := gallery.requestUser(request)
+		list = stories.Build(visible.Entries, user.canShowTag)
 	} else {
 		all, _, err := gallery.storyList(request, generation, "")
 		if err != nil {

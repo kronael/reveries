@@ -221,7 +221,8 @@ func TestInviteFromListShowsGuestTheExactPhotos(t *testing.T) {
 	dbFile := filepath.Join(dir, "database.db")
 	eventsFile := filepath.Join(dir, "events.db")
 	usersFile := filepath.Join(dir, "users.yml")
-	if err := os.WriteFile(usersFile, []byte(rootUsers+bobUsers), 0o600); err != nil {
+	if err := os.WriteFile(usersFile, []byte(rootUsers+bobUsers+
+		"- username: mum\n  password: '{PLAIN}mumpw'\n  admin: true\n  filter: not path:other\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	entry := func(id, filename, date, city string, tags ...string) map[string]any {
@@ -400,7 +401,12 @@ func TestInviteFromListShowsGuestTheExactPhotos(t *testing.T) {
 		})
 	}
 
-	// Refused / non-invitable queries must omit inviteFilter.
+	// The photos that a filter hides from an admin would show to the guest.
+	if page := searchIDs("mum:mumpw", "", "year:2024"); page.InviteFilter != "" || len(page.Items) != 4 {
+		t.Errorf("an admin with a filter got inviteFilter %q for %d photos, want none for 4", page.InviteFilter, len(page.Items))
+	}
+
+	// Lists that are no plain rule offer no invite.
 	for _, excluded := range []string{
 		"",
 		"order by date asc",

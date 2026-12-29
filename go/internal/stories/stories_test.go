@@ -191,7 +191,7 @@ func TestBuild(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var got []string
-			for _, story := range Build(test.photos) {
+			for _, story := range Build(test.photos, func(string) bool { return true }) {
 				episodes := make([]string, len(story.Episodes))
 				for index, episode := range story.Episodes {
 					episodes[index] = idsOf(episode)

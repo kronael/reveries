@@ -367,9 +367,11 @@ func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value an
 }
 
 // inviteFilterOf is the filter that invites people to the photos of a list, or
-// empty where the list is not a plain rule or the user cannot invite.
+// empty where the list is not a plain rule or the user cannot invite. The
+// filter of a limited admin would be missing in it.
 func (gallery *Gallery) inviteFilterOf(request *http.Request, text string) string {
-	if !gallery.isAdmin(request) || !gallery.canJoin() {
+	user, _ := gallery.requestUser(request)
+	if !gallery.isAdmin(request) || user.isLimited() || !gallery.canJoin() {
 		return ""
 	}
 	scope, _, err := browseScope(text)

@@ -62,6 +62,7 @@ func TestALimitedUserReadsNothingAboutOtherPhotos(t *testing.T) {
 	paths := []string{
 		"/api/database.json", "/api/events.json", "/api/entry/" + searchFirstID, "/api/search.json",
 		"/api/suggest.json", "/api/suggest.json?browse=home", "/api/suggest.json?browse=trips",
+		"/api/suggest.json?browse=stories",
 	}
 	for name, headers := range map[string]map[string]string{
 		"guest": basicHeader("bob:bobpw"), "album link": {"Cookie": shareCookie(t, routes).String()},

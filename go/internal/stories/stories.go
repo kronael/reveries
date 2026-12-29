@@ -32,7 +32,7 @@ type Story struct {
 
 // Build takes photos in the gallery's ascending date order. Stories are ordered
 // by their first photo; those without a dated photo follow, ordered by path.
-func Build(photos []*query.Entry) []Story {
+func Build(photos []*query.Entry, isShown func(tag string) bool) []Story {
 	episodes := [][]*query.Entry{}
 	folders := map[string][]*query.Entry{}
 	var previous time.Time
@@ -63,7 +63,7 @@ func Build(photos []*query.Entry) []Story {
 	}
 	isEvent := eventFolders(episodes)
 	for _, episode := range episodes {
-		add(keyOf(episode, isEvent), episode)
+		add(keyOf(episode, isEvent, isShown), episode)
 	}
 	for _, folder := range slices.Sorted(maps.Keys(folders)) {
 		add(folderPrefix+folder, folders[folder])
@@ -169,12 +169,12 @@ func TakenAt(photo *query.Entry) (time.Time, bool) {
 	return taken, true
 }
 
-func keyOf(episode []*query.Entry, isEvent map[string]bool) string {
+func keyOf(episode []*query.Entry, isEvent map[string]bool, isShown func(string) bool) string {
 	trips := map[string]int{}
 	folders := map[string]int{}
 	for _, photo := range episode {
 		for _, tag := range tagsOf(photo) {
-			if _, isTrip := TripName(tag); !isTrip {
+			if _, isTrip := TripName(tag); !isTrip || !isShown(tag) {
 				continue
 			}
 			trips[tag]++
