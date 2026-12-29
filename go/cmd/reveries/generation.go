@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 
@@ -98,7 +97,7 @@ func newGeneration(
 	}
 	people := make([]*suggestion, len(groups))
 	for index, group := range groups {
-		seed := fmt.Sprintf("%s.%d", entryID(group.seed), group.seedIndex)
+		seed := faceName(entryID(group.seed), group.seedIndex)
 		if names[index] == "" {
 			key := "face:" + seed
 			people[index] = &suggestion{

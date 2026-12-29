@@ -20,7 +20,7 @@ export function List() {
   const phone = window.innerWidth < 768
   const user = window.__homeGallery?.user
   const trash = !!page.inTrash
-  const gone = !route.home && isPersonQuery(route.query) // never an empty list with query text
+  const missingPerson = !route.home && isPersonQuery(route.query)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const rows = useMemo(() => {
     const stacks = stackItems(page.items, selectMode ? 'all' : openStacks)
@@ -40,9 +40,10 @@ export function List() {
   // A list of one month would name it at every place, so it names the position.
   const month = (page.months?.length ?? 0) > 1
     ? page.months!.filter(month => month.offset <= at).at(-1)?.month : undefined
-  const touched = (event: React.SyntheticEvent) =>
-    event.type !== 'wheel' && (event.target as Element).closest('.quick-scroll') || setHeld(null)
-  return <main className="stream" onWheel={touched} onTouchStart={touched} onPointerDown={touched}>
+  function releaseSlider(event: React.SyntheticEvent) {
+    if (event.type === 'wheel' || !(event.target as Element).closest('.quick-scroll')) setHeld(null)
+  }
+  return <main className="stream" onWheel={releaseSlider} onTouchStart={releaseSlider} onPointerDown={releaseSlider}>
     {error && <div className="stream-error" role="alert">{error}
       <button onClick={() => void reset(page.offset)}>Retry</button></div>}
     {loading && !seeking && <p role="status" className="loading">Loading photos…</p>}
@@ -50,14 +51,14 @@ export function List() {
       Photos you move to Trash are deleted after {user.trashDays} days.</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
-      <p>{trash ? 'Trash is empty.' : gone ? 'The gallery sorted the faces again. Look for this person in People.' : route.query ? route.home ? 'No photos found.' : 'There are no photos here.' : 'No photos yet.'}</p>
+      <p>{trash ? 'Trash is empty.' : missingPerson ? 'The gallery sorted the faces again. Look for this person in People.' : route.query ? route.home ? 'No photos found.' : 'There are no photos here.' : 'No photos yet.'}</p>
       {!trash && !(route.home && panel === 'search') && <button className="primary" onClick={() => {
-        if (gone) go('/browse/people')
+        if (missingPerson) go('/browse/people')
         else if (!route.query) void reset()
         else if (route.home) openPanel('search')
         else { openPanel(null); home() }
       }}>
-        {gone ? 'Back to People' : !route.query ? 'Refresh' : route.home ? 'Edit search' : 'Back to Home'}</button>}
+        {missingPerson ? 'Back to People' : !route.query ? 'Refresh' : route.home ? 'Edit search' : 'Back to Home'}</button>}
     </div>}
     <FluentList jump={jump} paused={dragging} rows={rows}
       onOpen={members => setOpenStacks(new Set([...openStacks, ...members.map(item => item.id)]))}

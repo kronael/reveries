@@ -5,7 +5,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strconv"
 
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
@@ -49,7 +48,7 @@ type candidateFace struct {
 }
 
 func (face *candidateFace) key() string {
-	return face.id + "." + strconv.Itoa(face.index)
+	return faceName(face.id, face.index)
 }
 
 func isClearFace(face query.Face) bool {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -19,14 +18,6 @@ type faceGroup struct {
 	isClear   bool
 }
 
-func (group *faceGroup) photos() map[*query.Entry]bool {
-	photos := make(map[*query.Entry]bool, len(group.members))
-	for member := range group.members {
-		photos[member] = true
-	}
-	return photos
-}
-
 func cardGroups(groups []*faceGroup, names []string) ([]*faceGroup, []string) {
 	var cards []*faceGroup
 	var cardNames []string
@@ -38,16 +29,15 @@ func cardGroups(groups []*faceGroup, names []string) ([]*faceGroup, []string) {
 	return cards, cardNames
 }
 
-// nameClaim is a name on some of the photos of one group.
 type nameClaim struct {
-	group, photos int // photos of the group that carry the name
+	group, photos int
 	name          string
 }
 
-// nameTags is, for each folded name, how each photo that carries it spells it.
 func nameTags(entries []*query.Entry) map[string]map[string]string {
 	tagged := map[string]map[string]string{}
 	for _, entry := range entries {
+		id := entryID(entry)
 		for _, tag := range stringValues(entry.Fields["tags"]) {
 			kind, name := browseTag(tag)
 			if kind != "person" {
@@ -57,9 +47,8 @@ func nameTags(entries []*query.Entry) map[string]map[string]string {
 			if tagged[lower] == nil {
 				tagged[lower] = map[string]string{}
 			}
-			// Of two spellings on one photo the first in order counts.
-			if old := tagged[lower][entryID(entry)]; old == "" || name < old {
-				tagged[lower][entryID(entry)] = name
+			if old := tagged[lower][id]; old == "" || name < old {
+				tagged[lower][id] = name
 			}
 		}
 	}
@@ -91,9 +80,9 @@ func nameClaims(groups []*faceGroup, tagged map[string]map[string]string) []name
 	return claims
 }
 
-func sharesPhoto(group *faceGroup, photos map[*query.Entry]bool) bool {
+func (group *faceGroup) sharesPhoto(photos map[*query.Entry]int) bool {
 	for member := range group.members {
-		if photos[member] {
+		if _, found := photos[member]; found {
 			return true
 		}
 	}
@@ -104,7 +93,7 @@ func sharesPhoto(group *faceGroup, photos map[*query.Entry]bool) bool {
 // second free name on the same group, or the same name on an equal group of
 // the same photos.
 func isAmbiguous(claim nameClaim, claims []nameClaim, groups []*faceGroup,
-	holders map[string]map[*query.Entry]bool,
+	holders map[string]map[*query.Entry]int,
 ) bool {
 	group := groups[claim.group]
 	return slices.ContainsFunc(claims, func(other nameClaim) bool {
@@ -112,11 +101,11 @@ func isAmbiguous(claim nameClaim, claims []nameClaim, groups []*faceGroup,
 			return false
 		}
 		if other.group == claim.group {
-			return !sharesPhoto(group, holders[other.name])
+			return !group.sharesPhoto(holders[other.name])
 		}
 		twin := groups[other.group]
 		return other.name == claim.name && len(twin.members) == len(group.members) &&
-			sharesPhoto(twin, group.photos())
+			twin.sharesPhoto(group.members)
 	})
 }
 
@@ -144,7 +133,6 @@ func isMeant(claim nameClaim, claims []nameClaim, groups []*faceGroup,
 	})
 }
 
-// spelling is the most frequent way the photos of group spell name.
 func spelling(group *faceGroup, photos map[string]string) string {
 	counts := map[string]int{}
 	for member := range group.members {
@@ -171,19 +159,19 @@ func personNames(groups []*faceGroup, entries []*query.Entry) []string {
 	tagged := nameTags(entries)
 	claims := nameClaims(groups, tagged)
 	names := make([]string, len(groups))
-	holders := map[string]map[*query.Entry]bool{} // the photos of the groups with each name
+	namedPhotos := map[string]map[*query.Entry]int{}
 	for _, claim := range claims {
-		group, held := groups[claim.group], holders[claim.name]
-		if names[claim.group] != "" || sharesPhoto(group, held) ||
-			isAmbiguous(claim, claims, groups, holders) ||
+		group, held := groups[claim.group], namedPhotos[claim.name]
+		if names[claim.group] != "" || group.sharesPhoto(held) ||
+			isAmbiguous(claim, claims, groups, namedPhotos) ||
 			!isMeant(claim, claims, groups, tagged, held != nil) {
 			continue
 		}
 		names[claim.group] = spelling(group, tagged[claim.name])
 		if held == nil {
-			holders[claim.name] = group.photos()
+			namedPhotos[claim.name] = maps.Clone(group.members)
 		} else {
-			maps.Copy(held, group.photos())
+			maps.Copy(held, group.members)
 		}
 	}
 	return names
@@ -196,18 +184,16 @@ func removedTags(source []events.Event) map[string]bool {
 			continue
 		}
 		for _, action := range event.Actions {
+			if action.Action != "addTag" && action.Action != "removeTag" {
+				continue
+			}
 			value := action.Value
 			if kind, name := browseTag(value); kind == "person" {
 				value = "person/" + name
 			}
+			lower := query.ToLower(value)
 			for _, id := range event.TargetIDs {
-				key := id + "\x00" + query.ToLower(value)
-				switch action.Action {
-				case "addTag":
-					removed[key] = false
-				case "removeTag":
-					removed[key] = true
-				}
+				removed[id+"\x00"+lower] = action.Action == "removeTag"
 			}
 		}
 	}
@@ -250,9 +236,8 @@ func personEvents(
 		if len(targets) > 0 {
 			slices.Sort(targets)
 			derived = append(derived, events.Event{
-				Type: "userAction",
-				ID: fmt.Sprintf("person/%s.%d", entryID(group.seed),
-					group.seedIndex),
+				Type:      "userAction",
+				ID:        "person/" + faceName(entryID(group.seed), group.seedIndex),
 				TargetIDs: targets,
 				Actions:   []events.Action{{Action: "addTag", Value: tag}},
 			})

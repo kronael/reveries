@@ -613,9 +613,8 @@ gets new random characters, so the old address stops working and tells nothing
 about the new one. `DELETE /api/links/{name}` stops the caller's link. The
 answers leave `expires` out for a link that works for ever.
 
-In the users file such a link carries an `expires` a hundred years on, because
-the version before this one does not start with a link without an end. A record
-without `expires` also means for ever and is written back with that date.
+The users file stores an `expires` date a hundred years on. The server gives
+a record without `expires` the same end date.
 Admins can use `GET /admin/links`, `GET /admin/links/{name}` and
 `POST /admin/links/{name}/stop` for any link.
 
@@ -1203,8 +1202,8 @@ sections take a year from 1000 to 9999 or `undated` outside Years. People
 also takes `all`, one list over all dates. Users takes a listed username.
 Stories uses a [story key](QUERIES.md#stories).
 Paged browse takes `offset` from zero and `limit` from 1 to 48, default 12.
-`total` counts rows. `around` aligns the page to a row key. A missing key
-gives 404.
+People groups use the full row count as the page size. `total` counts rows.
+`around` aligns the page to a row key. A missing key gives 404.
 
 ### How the gallery picks a cover
 

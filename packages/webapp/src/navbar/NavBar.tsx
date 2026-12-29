@@ -19,12 +19,12 @@ export function NavBar({children}: {children?: ReactNode}) {
   const caption = index < 0 ? '' :
     (page.story?.search ? '' : `${formatDay(page.items[index].date)} · `) +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
-  const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${countLabel(page)}` : ''
+  const count = route.name === 'photos' && !loading && page.total > 0 ? countLabel(page) : ''
   const text = route.viewer ? caption
     : route.home || route.name === 'browse' ? config.title
     : route.name === 'plugin-status' ? 'Plugins'
     : route.name === 'similar' ? 'Similar photos'
-    : route.category ? 'More stories' : page.title + count
+    : route.category ? 'More stories' : count ? `${page.title} · ${count}` : page.title
   const tab = route.name === 'browse' ? route.category[0].toUpperCase() + route.category.slice(1)
     : route.home && route.query ? page.title : text
   useEffect(() => {
@@ -48,7 +48,7 @@ export function NavBar({children}: {children?: ReactNode}) {
       <img className="avatar" alt="" src={toAbsoluteUrl(`files/faces/${page.face}`)} />}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{route.name !== 'photos' ? text : <>
       {editable && page.nameable && page.total > 0 ? naming.button : <span className="title-text">{page.title}</span>}
-      {count && <small><span className="count-separator"> · </span>{countLabel(page)}</small>}</>}</span>}
+      {count && <small><span className="count-separator"> · </span>{count}</small>}</>}</span>}
     {route.viewer && page.story?.search && <button className="story-search" title="Show the whole story"
       onClick={() => go(viewerPath(route.id, page.story!.query))}><span>{page.story.search}</span> ×</button>}
     {selectMode ? <SelectionBar /> : <>
