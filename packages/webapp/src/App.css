@@ -540,10 +540,11 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 }
 .stream-blank span { background: var(--surface-2); }
 
-.top-tabs { display: flex; align-items: center; gap: 4px; }
-.top-tabs > button { display: grid; place-items: center; padding: 0; width: 48px; height: 48px; flex-shrink: 0; }
-.top-tabs > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
-.top-tabs > button[aria-current="page"] { color: var(--accent); }
+.top-tabs { display: flex; align-items: center; }
+.menu + .top-tabs { margin-left: var(--space-2); padding-left: var(--space-2); border-left: 1px solid var(--line); }
+.top-tabs > button { border: 0; color: var(--ink-2); }
+.top-tabs > button svg { display: none; }
+.top-tabs > button[aria-current="page"] { color: var(--ink); font-weight: 600; }
 .tab-bar, .menu-backdrop { display: none; }
 @media (max-width: 767px) {
   .tab-bar {
