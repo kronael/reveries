@@ -130,7 +130,7 @@ export const rows: Row[] = [
 
 function screenOf(route: App['route']): Screen {
   return route.name === 'play' ? 'play' : route.viewer ? 'viewer'
-    : route.search || route.name === 'photos' && !route.query ? 'top' : 'list'
+    : route.search || route.name === 'photos' && !route.group ? 'top' : 'list'
 }
 
 export function active(row: Row, app: App) {

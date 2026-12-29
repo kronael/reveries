@@ -13,7 +13,7 @@ export function routeOf(pathname: string, search: string) {
   return {name, query, viewer,
     category: name === 'browse' ? value : name === 'similar' ? `similar:${value}` :
       name === 'after' ? name : '',
-    search: name === 'search',
+    search: name === 'search', group: name === 'photos' && !!query && !/^order by /i.test(query),
     id: viewer ? value : '', valid: known.includes(name) && (name !== 'browse' ||
       ['years', 'people', 'stories', 'trips', 'albums', 'users', 'places'].includes(value))}
 }

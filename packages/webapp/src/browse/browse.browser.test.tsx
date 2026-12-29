@@ -8,7 +8,7 @@ import { worker } from '../test/server'
 
 afterEach(async () => { await page.viewport(1000, 700) })
 
-/** Home's year rails preserve exact group queries on small screens. */
+/** The year rails preserve exact group queries on small screens. */
 describe('basic browse', () => {
   /** Users show pictures and follow controls; following refreshes their tag rails. */
   it('shows users with pictures and follows one', async () => {
@@ -670,8 +670,8 @@ describe('basic browse', () => {
     expect(tile('other')).toBeNull()
   })
 
-  /** Home search offers Select photos, and pressing it starts a selection. */
-  it('selects photos in Home search results', async () => {
+  /** Search offers Select photos, and pressing it starts a selection. */
+  it('selects photos in search results', async () => {
     renderGallery('/search/tag%3Asummer')
     await findTile('photo-1')
     await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))

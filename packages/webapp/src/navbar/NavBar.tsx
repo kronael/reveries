@@ -15,7 +15,7 @@ export function NavBar({children}: {children?: ReactNode}) {
   const app = useAppContext()
   const {config, route, panel, openPanel, chrome, selectMode, page, editable,
     index, back, go, loading} = app
-  const group = route.name === 'photos' && !!route.query
+  const {group} = route
   const top = route.name === 'photos' && !group || route.name === 'browse' || route.search
   const dark = route.viewer || route.name === 'play'
   const caption = index < 0 ? '' :

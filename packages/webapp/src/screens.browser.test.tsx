@@ -152,6 +152,19 @@ describe('responsive screens', () => {
     expect(within(tabs).getByRole('button', {name: 'Photos'}).getAttribute('aria-current')).toBeNull()
   })
 
+  /** All photos in another order are still all photos. */
+  it('keeps Photos current while all photos are sorted', async () => {
+    await page.viewport(390, 844)
+    seed()
+    window.__homeGallery!.searchQuery = 'order by filename asc'
+    renderGallery('/photos?q=order+by+filename+asc')
+    await findTile('photo-0')
+    const tabs = screen.getByRole('navigation', {name: 'Main'})
+    expect(within(tabs).getByRole('button', {name: 'Photos'}).getAttribute('aria-current')).toBe('page')
+    expect(within(tabs).getByRole('button', {name: 'Browse'}).getAttribute('aria-current')).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Back'})).toBeNull()
+  })
+
   /** Back from a group opened by its link goes to the group's category, by button or Escape. */
   it.each([
     ['face:seed.1', '/browse/people'], ['(tag:"person/Anna")', '/browse/people'], ['person:m1', '/browse/people'],
@@ -160,7 +173,7 @@ describe('responsive screens', () => {
     ['year:2024', '/browse/years'], ['path:"Trash"', '/photos'], ['tag:"notes about face: paint"', '/browse/albums'],
   ])('leads back from a linked %s list to %s', async (query, target) => {
     seed()
-    // A category the gallery does not have leads on to Home.
+    // A category the gallery does not have leads on to the first one it has.
     worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({offset: 0, total: 0, sections: [], groups: [],
       categories: ['years', 'people', 'stories', 'trips', 'albums', 'places'].map(key => ({key, title: key, count: 1, query: ''}))})))
     window.__homeGallery!.searchQuery = query
@@ -443,8 +456,8 @@ describe('responsive screens', () => {
     expect(anchors.some(id => Number(id.split('-')[1]) >= 400)).toBe(true)
   })
 
-  /** Home's load cannot supersede restoration of a deep bounded stream. */
-  it.each([false, true])('returns from Home to a deep stream (different search: %s)', async changedQuery => {
+  /** The first page's load cannot supersede restoration of a deep bounded stream. */
+  it.each([false, true])('returns from the first page to a deep stream (different search: %s)', async changedQuery => {
     await page.viewport(1000, 700)
     seed(600)
     window.__homeGallery!.searchQuery = 'tag:summer'
@@ -496,7 +509,7 @@ describe('responsive screens', () => {
   })
 
   /** Search restores its 300th photo, also after a different query. */
-  it('returns to the 300th photo opened from Home search', async () => {
+  it('returns to the 300th photo opened from a search', async () => {
     await page.viewport(1000, 700)
     window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', ({request}) => {
