@@ -602,14 +602,14 @@ func TestPutBackReturnsPhotosAndSidecarsToOriginalFolders(t *testing.T) {
 	dir := t.TempDir()
 	until := "Trash/until 2027-06-27"
 	writeFiles(t, dir, map[string]string{
-		trashMarker:                          trashNote,
-		until + "/20240518_our-trip/a.jpg":   "photo-a",
+		trashMarker:                            trashNote,
+		until + "/20240518_our-trip/a.jpg":     "photo-a",
 		until + "/20240518_our-trip/a.jpg.xmp": "xmp-a",
-		until + "/20240518_our-trip/a.mov":   "clip-a",
-		until + "/2024/nested/b.jpg":         "photo-b",
-		until + "/top.jpg":                   "photo-t",
-		until + "/top.jpg.xmp":               "xmp-t",
-		until + "/stay/c.jpg":                "photo-c",
+		until + "/20240518_our-trip/a.mov":     "clip-a",
+		until + "/2024/nested/b.jpg":           "photo-b",
+		until + "/top.jpg":                     "photo-t",
+		until + "/top.jpg.xmp":                 "xmp-t",
+		until + "/stay/c.jpg":                  "photo-c",
 	})
 	if err := restoreFiles(dir, []string{
 		until + "/20240518_our-trip/a.jpg",
@@ -657,17 +657,17 @@ func TestARefusedPutBackChangesNothing(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeFiles(t, dir, map[string]string{
-				trashMarker:                                  trashNote,
-				until + "/20240518_our-trip/ok.jpg":          "photo-ok",
-				until + "/20240518_our-trip/taken.jpg":       "photo-tk",
-				until + "/top.jpg":                           "photo-tp",
-				until + "/blocked/a.jpg":                     "photo-bl",
+				trashMarker:                                       trashNote,
+				until + "/20240518_our-trip/ok.jpg":               "photo-ok",
+				until + "/20240518_our-trip/taken.jpg":            "photo-tk",
+				until + "/top.jpg":                                "photo-tp",
+				until + "/blocked/a.jpg":                          "photo-bl",
 				"Trash/until 2027-06-28/20240518_our-trip/ok.jpg": "photo-o2",
-				"Trash/stray.jpg":                            "stray",
-				"Trash/manual/a.jpg":                         "manual",
-				"20240518_our-trip/taken.jpg":                "existing",
-				"top.jpg":                                    "top-ex",
-				"blocked":                                    "a-file",
+				"Trash/stray.jpg":                                 "stray",
+				"Trash/manual/a.jpg":                              "manual",
+				"20240518_our-trip/taken.jpg":                     "existing",
+				"top.jpg":                                         "top-ex",
+				"blocked":                                         "a-file",
 			})
 			before := readTree(t, dir)
 			err := restoreFiles(dir, test.photos)
