@@ -10,7 +10,6 @@ export function Menu({place}: {place: 'tab' | 'settings' | 'actions'}) {
     tagWrites, menu, setMenu, back, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
-  const shareSession = window.__homeGallery?.shareSession
   const tab = place === 'tab'
   const open = menu === place
   const settings = place !== 'actions'
@@ -41,27 +40,27 @@ export function Menu({place}: {place: 'tab' | 'settings' | 'actions'}) {
       {editable && tagWrites.length > 0 &&
         <button onClick={() => openPanel('tag')}>Unsaved tags ({tagWrites.length})</button>}
       {settings ? <>{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
-        {user && !shareSession && <button onClick={() => go('/browse/users')}>Users</button>}
-        {user?.admin && !shareSession && <a href={toAbsoluteUrl('admin/')}>Admin</a>}
+        {user && editable && <button onClick={() => go('/browse/users')}>Users</button>}
+        {user?.admin && editable && <a href={toAbsoluteUrl('admin/')}>Admin</a>}
         {user?.move && <button onClick={() => go(photosPath('path:"Trash"'))}>Trash</button>}
-        {shareSession && <form method="post" action={toAbsoluteUrl('auth/logout')}>
+        {!editable && <form method="post" action={toAbsoluteUrl('auth/logout')}>
           <button type="submit">Sign out</button></form>}
         <label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <label><input type="checkbox" checked={toolLabels}
           onChange={event => setToolLabels(event.target.checked)} /> Names under buttons</label>
         <button className="help-button" onClick={() => openPanel('help')}>Shortcuts</button>
-        {!shareSession && <button onClick={() => go('/plugin-status')}>Plugins</button>}
+        {editable && <button onClick={() => go('/plugin-status')}>Plugins</button>}
         <a href={toAbsoluteUrl('about')}>About</a>
         <details><summary>Advanced</summary>
           <label><input type="checkbox" checked={showAnnotations}
             onChange={event => setShowAnnotations(event.target.checked)} /> Show found faces and objects</label>
         </details></> : <>
-        {editable && route.name !== 'map' && !route.search && !route.category && page.total > 0 &&
+        {editable && route.name !== 'map' && !route.search && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
-        {page.inviteFilter && page.total > 0 && route.name !== 'map' && !route.category &&
+        {page.inviteFilter && page.total > 0 && route.name !== 'map' &&
           <a href={toAbsoluteUrl(`admin/create-invite?${new URLSearchParams({filter: page.inviteFilter})}`)}>Invite people to these photos</a>}
-        {route.name !== 'map' && !route.category && page.total > 0 && !page.inTrash &&
+        {route.name !== 'map' && page.total > 0 && !page.inTrash &&
           config.sources?.some(source => source.downloadable) &&
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}
         {route.query && !page.story && page.total > 0 && (route.search || route.name === 'photos') &&

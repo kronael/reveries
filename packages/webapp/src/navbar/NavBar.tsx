@@ -38,7 +38,6 @@ export function NavBar({children}: {children?: ReactNode}) {
     'gallery-bar',
     route.viewer ? 'viewer-bar' : '',
     route.viewer && !chrome ? 'chrome-hidden' : '',
-    route.search && route.query ? 'search-results-bar' : '',
     route.name === 'play' ? 'play-bar' : '',
   ].join(' ')
   return <><header className={classes}>

@@ -30,7 +30,7 @@ function useGallery() {
   const navigation = useGalleryNavigation(
     location, route, windowPage, save, position.lastViewed,
   )
-  const search = useSearchDraft(location, route, position.position, navigation.go, save,
+  const search = useSearchDraft(location.key, route, position.position, navigation.go,
     (): void => panels.setPanel('search'),
     (): void => panels.openPanel(null))
   const preferences = useSingleView()

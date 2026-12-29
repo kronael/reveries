@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { navigate, type Location } from './history'
 import { photosPath, searchPath, type routeOf } from './routes'
 
 export interface SearchDraft {
@@ -8,16 +7,15 @@ export interface SearchDraft {
 }
 
 export function useSearchDraft(
-  location: Location,
+  locationKey: string,
   route: ReturnType<typeof routeOf>,
   position: SearchDraft | undefined,
   go: (path: string) => void,
-  save: () => void,
   showSearch: () => void,
   closePanel: () => void,
 ) {
   const [searchText, setSearchText] = useState(route.query)
-  const saved = useRef({draft: route.query, submitted: route.name === 'search' ? route.query : ''})
+  const saved = useRef({draft: route.query, submitted: route.search ? route.query : ''})
 
   function setDraft(draft: string) {
     saved.current.draft = draft
@@ -30,21 +28,14 @@ export function useSearchDraft(
   }
 
   useEffect(() => {
-    if (!position && route.name === 'search' && route.query !== saved.current.submitted) {
+    if (!position && route.search && route.query !== saved.current.submitted)
       restoreDraft({draft: route.query, submitted: route.query})
-    }
-  }, [location.key])
+  }, [locationKey])
 
   function searchHome() {
-    const {draft, submitted} = saved.current
-    setSearchText(draft)
+    setSearchText(saved.current.draft)
     showSearch()
-    const path = searchPath(submitted)
-    if (!route.search) go(path)
-    else if (submitted && route.query !== submitted) {
-      save()
-      navigate(path, {replace: true, state: location.state})
-    }
+    if (!route.search) go(searchPath(saved.current.submitted))
   }
 
   function submit(query: string) {
