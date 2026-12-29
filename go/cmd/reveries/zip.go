@@ -99,11 +99,11 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 		}
 	}
 	if len(members) == 0 && len(missing) > 0 {
-		writeError(writer, http.StatusInternalServerError, "The original files are missing on the server")
+		writeError(writer, http.StatusInternalServerError, "The original files of these photos are missing on the server.")
 		return
 	}
 	if len(members) == 0 {
-		writeError(writer, http.StatusNotFound, "No downloadable photos")
+		writeError(writer, http.StatusNotFound, "There are no photos to download.")
 		return
 	}
 	writer.Header().Set("Content-Type", "application/zip")

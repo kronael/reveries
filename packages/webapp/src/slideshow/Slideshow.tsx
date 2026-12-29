@@ -144,7 +144,7 @@ export function Slideshow() {
       {error && <p role="alert">{error}</p>}
       {!loading && !error && !page.total && <p role="status">No photos to play</p>}
       {item && <>
-        <img key={item.id} ref={image} alt={`Photo ${item.date} ${item.id}`} src={src}
+        <img key={item.id} data-id={item.id} ref={image} alt={`Photo from ${formatDay(item.date)}`} src={src}
           onError={() => { setPresented(item.id); setLeaving(null) }} onLoad={event => {
             setPresented(item.id)
             const incoming = event.currentTarget

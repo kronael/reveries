@@ -34,7 +34,9 @@ for (const form of document.querySelectorAll('form[data-host]')) {
       message.textContent = {
         NotAllowedError: 'No passkey was used. Try again.',
         InvalidStateError: 'This device already has your passkey.',
-      }[reason.name] ?? reason.message
+        TypeError: 'No connection to the gallery. Try again.',
+        Error: reason.message,
+      }[reason.name] ?? 'The passkey does not work here. Sign in another way.'
     })
   })
 }

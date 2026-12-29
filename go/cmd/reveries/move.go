@@ -38,7 +38,7 @@ func (gallery *Gallery) canMove(request *http.Request) bool {
 
 func (gallery *Gallery) handleMove(writer http.ResponseWriter, request *http.Request) {
 	if !gallery.canMove(request) {
-		writeError(writer, http.StatusForbidden, "Only an admin may move photos, and only where the server may write")
+		writeError(writer, http.StatusForbidden, "Only an admin can move photos, and only in folders the gallery may change.")
 		return
 	}
 	if request.Method == http.MethodGet {
@@ -60,7 +60,7 @@ func (gallery *Gallery) handleMove(writer http.ResponseWriter, request *http.Req
 	}
 	if err != nil {
 		gallery.errorf("Failed to move photos: %s", err)
-		writeError(writer, http.StatusConflict, "Could not move: "+err.Error())
+		writeError(writer, http.StatusConflict, sentence("Could not move: "+err.Error()))
 		return
 	}
 	gallery.requestImport()
@@ -70,7 +70,7 @@ func (gallery *Gallery) handleMove(writer http.ResponseWriter, request *http.Req
 func (gallery *Gallery) handleFolders(writer http.ResponseWriter, request *http.Request) {
 	entries, err := gallery.query(request, gallery.loadedEntries(), "")
 	if err != nil {
-		writeError(writer, http.StatusInternalServerError, "Could not list the folders")
+		writeError(writer, http.StatusInternalServerError, "The folders did not load. Try again.")
 		return
 	}
 	writable := map[string]bool{}
@@ -110,10 +110,10 @@ func (gallery *Gallery) selectedFiles(request *http.Request, ids []string) (*sou
 		for index, name := range entryFiles(generation.byID[id]) {
 			owner := gallery.config.writableSource(index)
 			if owner == nil {
-				return nil, nil, fmt.Errorf("%s lies in %s, which is not writable", name, index)
+				return nil, nil, fmt.Errorf("%s is in %s, where the gallery may not change files", name, index)
 			}
 			if source != nil && source != owner {
-				return nil, nil, fmt.Errorf("the photos lie in both %s and %s, select one at a time", source.name(), owner.name())
+				return nil, nil, fmt.Errorf("the photos are in %s and in %s, select photos from one of them", source.name(), owner.name())
 			}
 			source = owner
 			names = append(names, name)

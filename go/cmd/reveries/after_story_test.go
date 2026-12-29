@@ -111,7 +111,7 @@ func TestEndCardOfTheOnlyStory(t *testing.T) {
 	gallery := stateTestGallery(t, []json.RawMessage{storyPhoto(1, "2024-05-01T10:00:00Z")})
 	var page browsePage
 	searchResponse(t, gallery, "/api/suggest.json?"+endCardScreen(t, "2024-05"), &page)
-	if page.Total != 0 || page.Note != "There is no other story to go on to." {
+	if page.Total != 0 || page.Note != "This was the last story." {
 		t.Errorf("end card of the only story = %+v", page)
 	}
 	searchResponse(t, gallery, "/api/suggest.json?"+endCardScreen(t, "2024-06"), &page)

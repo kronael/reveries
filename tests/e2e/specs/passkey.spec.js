@@ -53,7 +53,7 @@ test('an invited person uses a passkey and survives a lost phone', async ({ brow
   await signIn(admin.context, baseURL, owner)
   const createInvite = async photos => {
     await admin.page.goto('admin/create-invite')
-    await admin.page.getByLabel('Photos invitees can see').fill(photos)
+    await admin.page.getByLabel('Photos the invited person can see').fill(photos)
     await admin.page.getByRole('button', { name: 'Create invite link' }).click()
     return admin.page.getByLabel('Invite link').inputValue()
   }
@@ -62,12 +62,12 @@ test('an invited person uses a passkey and survives a lost phone', async ({ brow
   const guest = await openBrowser(browser)
   await guest.newPhone()
   await guest.page.goto(invite)
-  await expect(guest.page.getByRole('link', { name: 'I have an account. Sign in and add this invite' })).toBeVisible()
+  await expect(guest.page.getByRole('link', { name: 'I have an account already' })).toBeVisible()
   await expect(guest.page.getByText('This browser cannot make a passkey here.')).toHaveCount(0)
   await guest.page.getByLabel('Your name').fill('Anna')
   await guest.page.getByRole('button', { name: 'Create a passkey' }).click()
   await expect(guest.page.getByRole('heading', { name: 'Account' })).toBeVisible()
-  await expect(guest.page.getByText('Passkey: linked')).toBeVisible()
+  await expect(guest.page.getByText('Passkey sign-in: on')).toBeVisible()
   await guest.page.getByRole('button', { name: 'Add a passkey' }).click()
   await expect(guest.page.getByText('This device already has your passkey.')).toBeVisible()
 
@@ -78,7 +78,7 @@ test('an invited person uses a passkey and survives a lost phone', async ({ brow
 
   const more = await createInvite('type:image')
   await guest.page.goto(more)
-  await guest.page.getByRole('link', { name: 'I have an account. Sign in and add this invite' }).click()
+  await guest.page.getByRole('link', { name: 'I have an account already' }).click()
   await guest.page.getByRole('button', { name: 'Sign in with a passkey' }).click()
   await expect(guest.page.getByText('You are signed in as Anna.')).toBeVisible()
   await guest.page.getByRole('button', { name: 'Add to my account' }).click()

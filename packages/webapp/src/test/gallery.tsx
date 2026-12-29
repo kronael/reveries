@@ -29,6 +29,10 @@ export const tile = (id: string) => document.querySelector<HTMLButtonElement>(ti
 export const tiles = (prefix: string) =>
   Array.from(document.querySelectorAll<HTMLButtonElement>(tileSelector(`^="${prefix}"`)))
 
+/** The check circle of a tile, which is named by its date like the tile. */
+export const check = (id: string) =>
+  document.querySelector<HTMLButtonElement>(`[data-photo="${id}"] > button[aria-label^="Select "]`)
+
 export const findTile = (id: string) => vi.waitFor(() => {
   const button = tile(id)
   if (!button) throw new Error(`No tile ${id}`)

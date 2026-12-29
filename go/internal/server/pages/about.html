@@ -1,10 +1,12 @@
 {{define "title"}}About Reveries{{end}}
 {{define "content"}}
 <h1>About Reveries</h1>
-<p>A private photo and video gallery.</p>
+<p>A private family photo and video gallery.</p>
 <dl class="build-info">
   <dt>Version</dt><dd>{{.Version}}</dd>
   <dt>Commit</dt><dd><code>{{.Commit}}</code></dd>
   {{if .Built}}<dt>Build date</dt><dd>{{.Built}}</dd>{{end}}
 </dl>
+<p>Reveries is a free program by <a href="https://github.com/kronael">kronael</a>. Anyone may read and change
+  <a href="https://github.com/kronael/reveries">its source code</a> under the GNU General Public License, version 3.</p>
 {{end}}

@@ -4,7 +4,7 @@ import * as L from 'leaflet'
 import { clusterEntries, type Cluster, type GeoItem } from './cluster'
 import { EntryMarker } from './EntryMarker'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { formatDay } from '../utils/format'
+import { formatDay, formatDayTime } from '../utils/format'
 
 interface Actions {
   onOpen: (id: string) => void
@@ -25,12 +25,12 @@ function ClusterMarker({cluster, onOpen, onFilter}: Actions & {cluster: Cluster}
       <div className="map-photos">{entries.slice(0, 16).map(entry =>
         <button key={entry.id} onClick={() => onOpen(entry.id)}>
           <img className="object-cover" src={getHigherPreviewUrl(entry.previews, 48) || undefined}
-            alt={`Photo ${entry.date} ${entry.id}`} /></button>)}</div>
+            alt={`Photo from ${formatDayTime(entry.date)}`} /></button>)}</div>
       {entries.length > 16 && <p><button onClick={() =>
         onFilter(`latitude in [${south}:${north}] longitude in [${west}:${east}]`)}>
-        and view {entries.length - 16} more...</button></p>}
+        Show {entries.length - 16} more</button></p>}
       <p><button className="link" onClick={() => onFilter(`date in ['${first.slice(0, 10)}':'${last.slice(0, 10)}']`)}>
-        {label(first) === label(last) ? `View all at ${label(first)}` : `View all from ${label(first)} to ${label(last)}`}
+        {label(first) === label(last) ? `Show all from ${label(first)}` : `Show all from ${label(first)} to ${label(last)}`}
       </button></p>
     </Popup>
   </Marker>

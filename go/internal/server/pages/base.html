@@ -52,7 +52,6 @@ main:has(.sign-in) > p { color: var(--ink-2); }
 .button + .button, p + .button { margin-top: 12px; }
 details { border-top: 1px solid var(--line); }
 summary { cursor: pointer; min-height: 48px; padding-block: 12px; }
-h3 { margin: 0; }
 form { margin: 0 0 16px; }
 label { display: block; margin: 8px 0; color: var(--ink-2); }
 input, button { font: inherit; min-height: 48px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); color: var(--ink); padding: 8px 12px; }
@@ -150,9 +149,6 @@ body:has(.console) .site-footer { width: min(calc(100% - 40px), 1040px); }
 body:has(.short-form) .site-footer { width: min(calc(100% - 40px), 440px); }
 .site-footer a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; color: var(--ink-2); text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; }
-@media (max-width: 379px) {
-  .site-footer { display: grid; grid-template-columns: repeat(3, 1fr); }
-}
 .site-footer img { width: 24px; height: 24px; border-radius: 0; }
 .google { display: flex; align-items: center; justify-content: center; gap: 12px; background: #131314; border-color: #8e918f; color: #e3e3e3; font-weight: 500; }
 .google svg { flex: none; }
@@ -174,8 +170,6 @@ main:has(.photo) { flex: 1; display: grid; align-items: center; max-width: none;
   <a href="{{.AssetBase}}about">About</a>
   <a href="{{.AssetBase}}privacy">Privacy</a>
   <a href="{{.AssetBase}}terms">Terms</a>
-  <a href="https://github.com/kronael">Author</a>
-  <a href="https://github.com/kronael/reveries">GitHub</a>
 </footer>
 </body>
 </html>{{end}}

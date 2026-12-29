@@ -1,6 +1,9 @@
 import { useAppContext } from '../AppContext'
 import { active, rows } from '../keys'
 
+const signs: Record<string, string> = {Escape: 'Esc', MediaPlayPause: 'Play key',
+  ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓'}
+
 export function HelpPanel() {
   const app = useAppContext()
   const listed: {keys: string[], label: string}[] = []
@@ -10,6 +13,6 @@ export function HelpPanel() {
     else listed.push({keys: row.keys, label: row.label})
   }
   return <dl className="shortcuts">{listed.map(row => <div key={row.label}>
-    <dt>{row.keys.map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{row.label}</dd>
+    <dt>{row.keys.map(key => <kbd key={key}>{signs[key] ?? key}</kbd>)}</dt><dd>{row.label}</dd>
   </div>)}</dl>
 }

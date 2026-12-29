@@ -2,20 +2,24 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import type { Entry, Page, Suggestions, TagEvent, BrowsePage } from './models'
 
 function errorMessage(status: number, text: string): string {
-  try { return JSON.parse(text).error.message || text } catch {
-    if (text && !/^\s*</.test(text)) return text
-    return status === 401 ? 'You are signed out. Sign in from another tab, then try again.' : `HTTP ${status}`
+  try { return JSON.parse(text).error.message } catch {
+    return status === 401 ? 'You are signed out. Sign in from another tab, then try again.'
+      : 'The gallery does not work right now. Try again in a minute.'
   }
 }
 
+function lostConnection(reason: Error): never {
+  throw reason.name === 'AbortError' ? reason : new Error('No connection to the gallery. Try again.')
+}
+
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(toAbsoluteUrl(path), options)
+  const response = await fetch(toAbsoluteUrl(path), options).catch(lostConnection)
   if (!response.ok) {
     if (response.status === 401 || response.status === 403)
       window.dispatchEvent(new Event('gallery-auth-error'))
     throw Object.assign(new Error(errorMessage(response.status, await response.text())), {status: response.status})
   }
-  return response.status === 204 ? undefined as T : response.json()
+  return response.status === 204 ? undefined as T : response.json().catch(lostConnection)
 }
 
 export function changePersonMerge(change: {left: string, right: string} | {undo: string}) {
@@ -51,7 +55,7 @@ export async function pushEvent(event: TagEvent) {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(event),
-  }).catch(() => { throw new Error('No connection. Try again.') })
+  }).catch(lostConnection)
   if (!response.ok) throw new Error(errorMessage(response.status, await response.text()))
 }
 

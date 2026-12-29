@@ -132,13 +132,13 @@ func suggest(generation *galleryGeneration, entries []*query.Entry,
 				addSuggestion(directories, directory, metadata)
 			}
 		}
-		if metadata.year != nil {
+		if metadata.year != nil && strings.HasPrefix(metadata.year.lower, prefix) {
 			addSuggestion(years, metadata.year, metadata)
 		}
 		if metadata.place != nil && strings.HasPrefix(metadata.place.lower, prefix) {
 			addSuggestion(places, metadata.place, metadata)
 		}
-		if metadata.item.Type == "video" {
+		if metadata.item.Type == "video" && strings.HasPrefix("videos", prefix) {
 			body.Videos.Count++
 		}
 	}

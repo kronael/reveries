@@ -52,7 +52,7 @@ export function MediaViewImage({media, prev, next, zoomFactor = 1, showAnnotatio
 
   return <div className="relative w-full h-full">
     <img aria-hidden="true" alt="" className={layer} src={small} />
-    <img ref={ref} alt={media.files?.[0]?.filename || 'Media image'} className={layer} src={src}
+    <img ref={ref} alt={media.files?.[0]?.filename || 'Photo'} className={layer} src={src}
       onError={() => best && best !== src ? setSrc(best) : onError()} />
     {showAnnotations && <MediaAnnotations media={media} imgRef={ref} src={src} />}
   </div>

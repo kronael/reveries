@@ -19,7 +19,7 @@ Choose Stories for a trip, event folder or month. Swipe along a row, open
 a picture and step through the story. After the last photo, choose the next
 story or a related one. Back returns to the last photo. Back again returns
 to that picture in its row, or to the picture you opened if the last photo
-isn't in the row. Choose Stories in Actions on a filtered list to follow just the matches.
+isn't in the row. Choose Show as stories in Actions on a filtered list to follow just the matches.
 
 ### Find and sort
 
@@ -46,9 +46,9 @@ click its track.
 
 Choose Similar in the viewer to look through other moments. Scroll down
 between moments and across within one. For nearby photos choose Show on map
-in Details or Open map in Actions. Pan, zoom and open a cluster or marker.
+in Details or in Actions. Pan, zoom and open a cluster or marker.
 The map uses OpenStreetMap tiles and shows up to 1,000 photos. Zoom in
-when it asks. View photos returns to the list.
+when it asks. Show photos returns to the list.
 
 ### Play on a TV
 
@@ -79,15 +79,15 @@ Open Details, write in Add a comment and choose Post. The newest comment
 appears first. An unsent draft stays with its photo until reload. To remove
 your own comment, choose Delete and confirm.
 
-To inspect detections, open Settings, expand Debug and turn on Show
-annotations. Look for face and object boxes, classes, confidence, available
+To inspect detections, open Settings, expand Advanced and turn on Show
+found faces and objects. Look for face and object boxes, classes, confidence, available
 age and gender estimates and Open this person or Find photos with this face. This changes only the
 display. It leaves extraction and permissions alone.
 
 ### Move, hide or delete
 
 Admins can move originals on writable sources. Select a photo from an
-event. Same moment extends the selection both ways through loaded photos
+event. Select whole event extends the selection both ways through loaded photos
 as long as each gap is at most four hours.
 
 Choose Move and pick a folder with photos, or edit the suggested earliest
@@ -150,7 +150,7 @@ For ever, and set the access. The invite is for one person unless you open For
 more than one person. Copy the full address or choose Email this link. The
 message includes the sign-in options and the end. The recipient enters
 a name and creates a passkey or chooses a provider, then can set a display name
-and picture in Account. Check uses on the invite page. Revoke link stops further
+and picture in Account. Check uses on the invite page. Stop link stops further
 joins.
 
 **Give a member more photos.** Create an invite with the new album and send it.
@@ -242,7 +242,7 @@ removing `--dry-run`.
 
 ### Browser checks
 
-Browser tests exercise [categories, search and Debug](packages/webapp/src/browse/browse.browser.test.tsx),
+Browser tests exercise [categories, search and Advanced](packages/webapp/src/browse/browse.browser.test.tsx),
 [grid layout and sort history](packages/webapp/src/gallery.browser.test.tsx),
 [Technical details and the quick slider](packages/webapp/src/screens.browser.test.tsx),
 [moving photos](packages/webapp/src/panels/move.browser.test.tsx) and

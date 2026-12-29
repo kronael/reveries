@@ -22,8 +22,7 @@ export function Browse() {
   const merge = usePersonMerge(category)
   const sections = useBrowseSections(category === 'people' ? '' : category)
 
-  if (home.error) return <main className="empty-state" role="alert">{home.error}
-    <button onClick={home.retry}>Retry</button></main>
+  if (home.error) return <main className="empty-state" role="alert">{home.error} <button onClick={home.retry}>Retry</button></main>
   if (home.data && route.name === 'browse' && !categories.some(row => row.key === route.category))
     return <Redirect to="/" />
 
@@ -36,7 +35,7 @@ export function Browse() {
     {category === 'users' ? <header className="users-heading">
       <h1>Users</h1>
       {window.__homeGallery?.user?.admin && <a href={toAbsoluteUrl('admin/')}>Manage users</a>}
-      <p>Show personal tags in Albums, Details and Edit tags.</p>
+      <p>Turn on Show tags to see a person's own tags in Albums, Details and Edit tags.</p>
     </header> : showCategories && <Categories rows={categories} category={category} />}
     {(route.query || suggestions) && route.home &&
       <div className="inline-search"><SearchInput />{suggestions}</div>}

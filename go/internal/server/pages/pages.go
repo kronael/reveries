@@ -3,6 +3,7 @@ package pages
 
 import (
 	"bytes"
+	"cmp"
 	"embed"
 	"html/template"
 	"net/http"
@@ -161,7 +162,7 @@ func (data *AdminData) Show(view, name string) bool {
 			return false
 		}
 		data.Section, data.Parent, data.ParentPath = "links", "Links", "links"
-		data.Link, data.Title = &data.Links[index], name
+		data.Link, data.Title = &data.Links[index], data.Links[index].Title
 	case "access":
 		data.Title = "Who sees what"
 	case "user", "create-user":
@@ -172,7 +173,7 @@ func (data *AdminData) Show(view, name string) bool {
 			if index < 0 {
 				return false
 			}
-			data.User, data.Title = &data.Users[index], name
+			data.User, data.Title = &data.Users[index], cmp.Or(data.Users[index].Name, name)
 		}
 	case "invite", "create-invite":
 		data.Section, data.Parent, data.ParentPath = "invites", "Invites", "invites"
@@ -190,6 +191,7 @@ func (data *AdminData) Show(view, name string) bool {
 
 type AdminPhotoLink struct {
 	Name    string
+	Title   string
 	Path    string
 	URL     string
 	Photo   string
@@ -203,6 +205,7 @@ type AdminInvite struct {
 	Path    string
 	Link    string
 	Email   string
+	Photos  string
 	Filter  string
 	Expires string
 	Status  string

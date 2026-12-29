@@ -170,7 +170,7 @@ func TestHTTPPluginListingBeforeTheFirstDatabase(t *testing.T) {
 	}{
 		{"/plugin-status", http.StatusOK, `"items":[]`},
 		{"/api/plugins.json", http.StatusOK, `"state":"failed"`},
-		{"/", http.StatusServiceUnavailable, "Database file is not loaded yet."},
+		{"/", http.StatusServiceUnavailable, "The gallery is starting. Try again in a minute."},
 	} {
 		code, _, body := httpCall(t, &http.Client{Timeout: time.Second}, http.MethodGet, base+test.path, "", nil)
 		if code != test.code || !strings.Contains(string(body), test.body) {

@@ -230,7 +230,7 @@ func TestZipRejectsEmptyAndInvalidQueries(t *testing.T) {
 			t.Errorf("query %q = %d %s, want %d", test.queries, response.Code, response.Body, test.code)
 		}
 		if test.code == http.StatusNotFound &&
-			!strings.Contains(response.Body.String(), "No downloadable photos") {
+			!strings.Contains(response.Body.String(), "There are no photos to download.") {
 			t.Errorf("empty archive error = %s", response.Body)
 		}
 	}

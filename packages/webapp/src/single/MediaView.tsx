@@ -88,7 +88,7 @@ export function MediaView() {
     data-zoomed={zoom > 1 || undefined} onScroll={event => setDetails(event.currentTarget.scrollTop > 64)}>
     {(error || entryError) && <p role="alert">{entryError || error}
       {entryError && entryError !== photoNotFound && <button onClick={app.retryEntry}>Retry</button>}</p>}
-    {media && failed === media.id && <p role="alert">Photo couldn't load.
+    {media && failed === media.id && <p role="alert">The photo did not load.
       <button onClick={() => setFailed('')}>Retry</button></p>}
     <div className="viewer-media" onClick={event => {
       if (!app.panel && !menu && !(event.target as HTMLElement).closest('button, a, summary, video')) setChrome(!chrome)

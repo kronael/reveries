@@ -124,7 +124,7 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.R
 
 func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *http.Request) {
 	if gallery.isShareUser(request) {
-		writeError(writer, http.StatusForbidden, "A share link cannot change tags")
+		writeError(writer, http.StatusForbidden, "This link only shows photos. It cannot change tags or comments.")
 		return
 	}
 	mediaType, _, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
@@ -138,7 +138,7 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 	))
 	if err != nil {
 		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-			writeError(writer, http.StatusRequestEntityTooLarge, "Event is too large")
+			writeError(writer, http.StatusRequestEntityTooLarge, "Too many photos at once. Select fewer and try again.")
 			return
 		}
 		writeError(writer, http.StatusBadRequest, "Could not read the event")
@@ -171,7 +171,7 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		return
 	}
 	if !everyShown(shown, event.TargetIDs) {
-		writeError(writer, http.StatusForbidden, "Event targets an entry you cannot see")
+		writeError(writer, http.StatusForbidden, "You can no longer see one of these photos. Reload the page.")
 		return
 	}
 	if isComment {
@@ -194,7 +194,7 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 	if err != nil {
 		gallery.errorf("Failed to write an event: %s", err)
 		writeError(writer, http.StatusInternalServerError,
-			"Could not write the event. See server logs")
+			"The change was not saved. Try again.")
 		return
 	}
 
@@ -368,9 +368,9 @@ func (gallery *Gallery) removalError(event events.Event) (int, string) {
 			continue
 		}
 		if event.User == "" || comment.User != event.User {
-			return http.StatusForbidden, "Only the author may remove a comment"
+			return http.StatusForbidden, "Only the person who wrote a comment can delete it."
 		}
 		return 0, ""
 	}
-	return http.StatusNotFound, "Comment not found"
+	return http.StatusNotFound, "This comment is deleted already."
 }

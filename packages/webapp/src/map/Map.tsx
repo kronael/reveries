@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { useAppContext } from '../AppContext'
 import { request } from '../api/api'
 import { photosPath } from '../routes'
+import { plural } from '../utils/format'
 import type { Page } from '../api/models'
 import { ClusterMarkers } from './ClusterMarker'
 import { QueryParams, initialView } from './queryParams'
@@ -36,7 +37,7 @@ function MapPhotos() {
       page && <div className="map-message" role="status">
         {page.total > entries.length
           ? `Showing ${entries.length} of ${page.total} photos. Zoom in to see more.`
-          : entries.length ? `${entries.length} photos` : 'No photos have a location.'}
+          : entries.length ? plural(entries.length, 'photo') : 'No photos in this part of the map.'}
       </div>}
     <ClusterMarkers entries={entries} onOpen={openItem}
       onFilter={filter => go(photosPath(`${filter} ${route.query}`.trim()))} />

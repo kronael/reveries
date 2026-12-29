@@ -63,7 +63,7 @@ export function Rail({category, section, active, restoreFocus}: RailProps) {
   }, [active])
   if (data) total.current = data.total
   const title = section.key.startsWith('tag:') ? tagName(section.title) : section.title
-  const unit = data?.groups?.[0]?.kind === 'photo' ? 'photos' : 'groups'
+  const unit = data?.groups?.[0]?.kind === 'photo' ? 'photos' : category === 'users' ? 'tags' : category === 'years' ? 'albums' : category
 
   function measure(node: HTMLDivElement) {
     const card = node.querySelector<HTMLElement>('.group-card')
@@ -158,7 +158,7 @@ export function Rail({category, section, active, restoreFocus}: RailProps) {
             src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
           <div>
             <h2>{section.title}</h2>
-            <span>{plural(section.count, 'tagged photo')}</span>
+            <span>{section.count ? plural(section.count, 'tagged photo') : 'No tags yet'}</span>
           </div>
         </div>
         {section.key !== user?.username && <label>
@@ -167,7 +167,7 @@ export function Rail({category, section, active, restoreFocus}: RailProps) {
         </label>}
       </> : <>
         <h2>{title}</h2>
-        <span>{plural(section.count, 'item')}</span>
+        {!/^years:\d/.test(`${category}:${section.key}`) && <span>{plural(section.count, 'item')}</span>}
         {(similar || category === 'stories') && <a href={href(photosPath(section.query))}
           aria-label={`Open all ${section.count} from ${title}`}
           onClick={event => { event.preventDefault(); go(photosPath(section.query)) }}>Open all</a>}
@@ -202,7 +202,7 @@ export function Rail({category, section, active, restoreFocus}: RailProps) {
         </a>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
-        <span role="status" className={similar ? 'sr-only' : undefined}>Loading groups…</span></div>}
+        <span role="status" className={similar ? 'sr-only' : undefined}>Loading…</span></div>}
       <div className="rail-space" style={{width: data ?
         Math.max(0, data.total - data.offset - (data.groups?.length || 0)) * layout.step :
         Math.max(0, total.current - offset - 1) * layout.step}} />

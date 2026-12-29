@@ -103,15 +103,14 @@ export function BrowseSections({category, sections}: BrowseSectionsProps) {
     {data?.search && <button title="Show all stories" onClick={() => go('/browse/stories')}>{data.search} ×</button>}
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
     {offset > 0 && <button onClick={() => turn(Math.max(0, offset - 48))}>Previous {name}</button>}
-    {error && <p role="alert">{error}
-      {error !== photoNotFound && <button onClick={retry}>Retry</button>}</p>}
+    {error && <p role="alert">{error} {error !== photoNotFound && <button onClick={retry}>Retry</button>}</p>}
     {rows?.map(section => <section key={`${category}:${route.query}:${section.key}`}
       data-section={section.key} className="year-section" tabIndex={-1}>
       <Rail category={category} section={section} active={active.includes(section.key)}
         restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
     </section>)}
     {data?.note && <p>{data.note}</p>}
-    {data && !data.total && !data.note && <p>{users ? 'No users to show' : 'No photos in this category'}</p>}
+    {data && !data.total && !data.note && <p>{users ? 'No users to show' : 'No photos here yet'}</p>}
     {data && (hasNext
       ? <button onClick={() => turn(offset + 48)}>Next {name}</button>
       : <SiteFooter />)}

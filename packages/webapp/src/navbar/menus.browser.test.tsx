@@ -117,7 +117,7 @@ describe('phone sheets', () => {
         () => userEvent.click(document.querySelector('.menu-backdrop')!, {position: {x: 10, y: 10}}),
       ]) {
         await userEvent.click(opener)
-        if (name === 'Settings') await userEvent.click(screen.getByText('Debug'))
+        if (name === 'Settings') await userEvent.click(screen.getByText('Advanced'))
         await waitFor(expectSheet)
         expect(document.querySelectorAll('.menu-actions')).toHaveLength(1)
         await close()

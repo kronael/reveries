@@ -89,7 +89,7 @@ describe('page window', () => {
   })
 
   it('shows server parse errors without replacing them with an empty result', async () => {
-    worker.use(http.get('*/api/search.json', () => new HttpResponse('unknown key: nope', {status: 400})))
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json({error: {message: 'unknown key: nope'}}, {status: 400})))
     render(<Window query="nope:1" />)
     expect((await screen.findByRole('alert')).textContent).toContain('unknown key: nope')
   })

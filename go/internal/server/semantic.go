@@ -31,8 +31,8 @@ const (
 	// it found, so one query has few of them.
 	maxPictureConditions = 32
 
-	descriptionsUnavailable = "Description search is unavailable. " +
-		"These results match only names, tags, folders, places, dates and text in photos."
+	descriptionsUnavailable = "Search cannot see what is in the photos right now. " +
+		"It looks only at names, tags, folders, places, dates and text in photos."
 )
 
 // SemanticQuery answers the explicit semantic: term of a query: the text is

@@ -61,7 +61,7 @@ func TestErrorPagesReplaceJSONForBrowsers(t *testing.T) {
 	}
 }
 
-func TestUnloadedGalleryShowsTheImportingPage(t *testing.T) {
+func TestUnloadedGallerySaysThatItStarts(t *testing.T) {
 	gallery := newGallery(t, "")
 	gallery.stateMutex.Lock()
 	gallery.generation = nil
@@ -71,15 +71,15 @@ func TestUnloadedGalleryShowsTheImportingPage(t *testing.T) {
 	page := serveAccepting(routes, "/", browserAccept)
 	body := page.Body.String()
 	if page.Code != http.StatusServiceUnavailable ||
-		!strings.Contains(body, "<h1>Importing photos…</h1>") ||
-		!strings.Contains(body, "Reload in a minute") ||
+		!strings.Contains(body, "<h1>The gallery is starting</h1>") ||
+		!strings.Contains(body, "Reload this page in a minute") ||
 		strings.Contains(body, "Back to gallery") {
 		t.Fatalf("browser: %d %s", page.Code, body)
 	}
 	for _, accept := range []string{"", "*/*", "application/json"} {
 		api := serveAccepting(routes, "/", accept)
 		if api.Code != http.StatusServiceUnavailable ||
-			api.Body.String() != `{"error":{"code":503,"message":"Database file is not loaded yet."}}` {
+			api.Body.String() != `{"error":{"code":503,"message":"The gallery is starting. Try again in a minute."}}` {
 			t.Errorf("accept %q: %d %s", accept, api.Code, api.Body)
 		}
 	}
@@ -95,5 +95,16 @@ func TestUnknownRouteShowsTheNotFoundPage(t *testing.T) {
 	if api.Code != http.StatusNotFound ||
 		api.Body.String() != `{"error":{"code":404,"message":"Unknown API route"}}` {
 		t.Fatalf("api: %d %s", api.Code, api.Body)
+	}
+}
+
+func TestSentenceReadsAsOneLineOfAPage(t *testing.T) {
+	for text, want := range map[string]string{
+		"": "", "the current password is wrong": "The current password is wrong.",
+		"Choose a folder.": "Choose a folder.", `"a/b" cannot be a folder name`: `"a/b" cannot be a folder name.`,
+	} {
+		if got := sentence(text); got != want {
+			t.Errorf("sentence(%q) = %q, want %q", text, got, want)
+		}
 	}
 }

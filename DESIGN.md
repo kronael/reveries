@@ -126,8 +126,7 @@ leads back to the list.
 
 Users, Invites, Links, Access and Gallery sit in a sticky desktop sidebar
 or fixed phone bar. Phone lists reach both edges. Lists and summaries use
-two columns with long fields such as link addresses across both. Below
-380 px the footer uses three columns.
+two columns with long fields such as link addresses across both.
 
 ## Colour and type
 

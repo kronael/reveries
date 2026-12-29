@@ -135,7 +135,7 @@ func (gallery *Gallery) handleAccountSave(writer http.ResponseWriter, request *h
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, user.Username)
 		if index < 0 || users[index].Share != "" {
-			return nil, errors.New("this user cannot save a profile")
+			return nil, errors.New("this account cannot have a name or a picture")
 		}
 		if request.PostForm.Has("picture") {
 			if picture != "" {
@@ -145,7 +145,7 @@ func (gallery *Gallery) handleAccountSave(writer http.ResponseWriter, request *h
 					return nil, err
 				}
 				if preview == "" {
-					return nil, errors.New("that photo is not one you can use as your picture")
+					return nil, errors.New("this photo cannot be your picture, choose another one")
 				}
 			}
 			users[index].Picture = picture
@@ -164,7 +164,7 @@ func (gallery *Gallery) handleAccountSave(writer http.ResponseWriter, request *h
 
 func (gallery *Gallery) handleFollow(writer http.ResponseWriter, request *http.Request) {
 	if err := parseForm(writer, request); err != nil {
-		writeError(writer, http.StatusBadRequest, err.Error())
+		writeError(writer, http.StatusBadRequest, sentence(err.Error()))
 		return
 	}
 	user, _ := gallery.requestUser(request)
@@ -173,11 +173,11 @@ func (gallery *Gallery) handleFollow(writer http.ResponseWriter, request *http.R
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		target := userIndex(users, name)
 		if target < 0 || users[target].Share != "" || name == user.Username {
-			return nil, errors.New("choose another listed user")
+			return nil, errors.New("this user is no longer here")
 		}
 		index := userIndex(users, user.Username)
 		if index < 0 {
-			return nil, errors.New("this user is gone")
+			return nil, errors.New("your account no longer exists")
 		}
 		follows := slices.Clone(users[index].Follows)
 		if show {
@@ -193,7 +193,7 @@ func (gallery *Gallery) handleFollow(writer http.ResponseWriter, request *http.R
 		return users, nil
 	})
 	if err != nil {
-		writeError(writer, http.StatusBadRequest, err.Error())
+		writeError(writer, http.StatusBadRequest, sentence(err.Error()))
 		return
 	}
 	writer.WriteHeader(http.StatusNoContent)
@@ -218,7 +218,7 @@ func (gallery *Gallery) handlePasswordSave(writer http.ResponseWriter, request *
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, user.Username)
 		if index < 0 {
-			return nil, errors.New("this user is gone")
+			return nil, errors.New("your account no longer exists")
 		}
 		stored := users[index].Password
 		if stored != "" {
@@ -256,7 +256,7 @@ func (gallery *Gallery) renderAccount(
 ) {
 	data, err := gallery.accountData(request, picture)
 	if err == nil {
-		data.Error = message
+		data.Error = sentence(message)
 		err = pages.Account(writer, status, data)
 	}
 	if err != nil {

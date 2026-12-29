@@ -236,10 +236,10 @@ func TestAdminRefusesASaveThatBreaksTheUsersAndNamesWhy(t *testing.T) {
 			"/admin/users", url.Values{"username": {"anonymous"}}, "anonymous",
 		},
 		"the last admin loses admin": {
-			"/admin/users", url.Values{"username": {"root"}}, "no admin",
+			"/admin/users", url.Values{"username": {"root"}}, "The gallery needs an admin",
 		},
 		"the last admin is deleted": {
-			"/admin/users/root/delete", nil, "no admin",
+			"/admin/users/root/delete", nil, "The gallery needs an admin",
 		},
 		"no such user": {
 			"/admin/users/nobody/delete", nil, "nobody",
@@ -285,7 +285,7 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	}
 	page = getPage(routes, "/admin/users/anna", "root:rootpw")
 	link := `value="https://example.com/reveries/auth/share/` + string(share[1]) + `"`
-	if !strings.Contains(page, link) || !strings.Contains(page, "Remove share link for anna") ||
+	if !strings.Contains(page, link) || !strings.Contains(page, "Stop share link for anna") ||
 		strings.Contains(page, "Create share link for anna") ||
 		!strings.Contains(page, "<dd>Share link</dd>") {
 		t.Fatal("admin page lacks the share link or shows the wrong sign-in state")
@@ -430,7 +430,7 @@ func TestAdminTableCountsWhatEachUserSees(t *testing.T) {
 		t.Fatalf("status %d: %s", page.Code, page.Body)
 	}
 	table := parseTable(t, page.Body.String())
-	wantColumns := []string{"root", "fam", "club", "holiday", "anonymous"}
+	wantColumns := []string{"root", "fam", "club", "holiday", "guest"}
 	if !slices.Equal(table.columns, wantColumns) {
 		t.Fatalf("columns %v, want %v", table.columns, wantColumns)
 	}
@@ -459,7 +459,7 @@ func TestAdminTableCountsWhatEachUserSees(t *testing.T) {
 		for _, row := range suggested.Directories {
 			directories[row.Path] = row.Count
 		}
-		for group, want := range map[string]map[string]int{"Tags": tags, "Directories": directories} {
+		for group, want := range map[string]map[string]int{"Tags": tags, "Folders": directories} {
 			got := map[string]int{}
 			for label, counts := range table.rows[group] {
 				if counts[column] > 0 {
@@ -492,7 +492,7 @@ func TestAdminTableCountsWhatEachUserSees(t *testing.T) {
 	} {
 		got := table.rows["Tags"][label]
 		if got == nil {
-			got = table.rows["Directories"][label]
+			got = table.rows["Folders"][label]
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("row %s: %v, want %v", label, got, want)
@@ -646,18 +646,18 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 		t.Fatalf("save redirects to %q", got)
 	}
 	page := getPage(routes, "/admin/users/carol?added=carol", "root:rootpw")
-	if !strings.Contains(page, "carol added. Sees 1 photo.") || !strings.Contains(page, "<h1>carol</h1>") {
+	if !strings.Contains(page, "User added. This user sees 1 photo.") || !strings.Contains(page, "<h1>carol</h1>") {
 		t.Errorf("the page lacks the added notice or the user's name: %.600s", page)
 	}
 	for query, want := range map[string]string{
-		"saved=carol":    "carol saved. Sees 1 photo.",
-		"unshared=carol": "carol lost the share link. Sees 1 photo.",
+		"saved=carol":    "Saved. This user sees 1 photo.",
+		"unshared=carol": "Share link stopped. This user sees 1 photo.",
 	} {
 		if !strings.Contains(getPage(routes, "/admin/users/carol?"+query, "root:rootpw"), want) {
 			t.Errorf("?%s lacks %q", query, want)
 		}
 	}
-	if !strings.Contains(getPage(routes, "/admin/", "root:rootpw"), "Current access: </span>1 photo") {
+	if !strings.Contains(getPage(routes, "/admin/", "root:rootpw"), "Can see </span>1 photo") {
 		t.Error("the count is not labelled as current access")
 	}
 	if strings.Contains(getPage(routes, "/admin/?added=nobody", "root:rootpw"), "nobody added") {
@@ -680,7 +680,7 @@ func TestAdminFilterFieldsSayWhatEmptyMeans(t *testing.T) {
 	for _, path := range []string{"/admin/users/bob", "/admin/create-user"} {
 		page := getPage(gallery.routes(), path, "root:rootpw")
 		if !strings.Contains(page, "Photos this user can see") ||
-			!strings.Contains(page, "Leave blank for all photos, or enter a search such as <code>tag:wedding</code>") {
+			!strings.Contains(page, "Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code>") {
 			t.Errorf("the filter field of %s lacks its label or its help line", path)
 		}
 	}
@@ -707,7 +707,7 @@ func TestAdminAddRefusesAnExistingUsernameAndChangesNothing(t *testing.T) {
 		"new": {"1"}, "username": {"bob"}, "filter": {"id:0"},
 	}).serve(routes)
 	if refused.Code != http.StatusBadRequest ||
-		!strings.Contains(refused.Body.String(), "bob already exists: change them on their own page") ||
+		!strings.Contains(refused.Body.String(), "There is a user bob already. Change them on their own page.") ||
 		!strings.Contains(refused.Body.String(), `name="filter" value="id:0"`) {
 		t.Errorf("duplicate add: status %d: %.300s", refused.Code, refused.Body)
 	}
@@ -722,11 +722,11 @@ func TestAdminAddRefusesAnExistingUsernameAndChangesNothing(t *testing.T) {
 func TestAdminShowsTheResultOnTheAffectedPageAndExplainsShareLinks(t *testing.T) {
 	gallery, _ := newUsersGallery(t, rootUsers+bobUsers+"- username: anna\n  filter: tag:wedding\n")
 	page := getPage(gallery.routes(), "/admin/users/bob?saved=bob", "root:rootpw")
-	if !strings.Contains(page, `<p role="status">bob saved. Sees 1 photo.</p>`) ||
+	if !strings.Contains(page, `<p role="status">Saved. This user sees 1 photo.</p>`) ||
 		strings.Count(page, `role="status"`) != 1 {
 		t.Errorf("the result is not alone on bob's page: %.500s", page)
 	}
-	if !strings.Contains(getPage(gallery.routes(), "/admin/users/anna", "root:rootpw"), "Read-only access for anyone with the link, including guests.") {
+	if !strings.Contains(getPage(gallery.routes(), "/admin/users/anna", "root:rootpw"), "Anyone with the link can look at the photos of this user without an account.") {
 		t.Error("Create share link has no line on who gets access")
 	}
 }
@@ -769,7 +769,7 @@ func TestAdminNoticesContradictedByTheCurrentUsersAreNotShown(t *testing.T) {
 	if !strings.Contains(getPage(routes, "/admin/?deleted=carol", "root:rootpw"), "Deleted carol.") {
 		t.Error("a deletion of an absent user is not shown")
 	}
-	if !strings.Contains(getPage(routes, "/admin/?unshared=bob", "root:rootpw"), "bob lost the share link.") {
+	if !strings.Contains(getPage(routes, "/admin/?unshared=bob", "root:rootpw"), "Share link stopped.") {
 		t.Error("a removed share link is not shown")
 	}
 }
@@ -785,7 +785,7 @@ func TestAdminShareLinkKeepsTheServerPrefix(t *testing.T) {
 	if !strings.Contains(page, `value="http://localhost:3000/reveries/auth/share/TOKEN"`) {
 		t.Errorf("the share link drops the prefix: %.800s", page)
 	}
-	if !strings.Contains(getPage(gallery.routes(), "/reveries/admin/users/anna?shared=anna", "root:rootpw"), "anna got a share link.") {
+	if !strings.Contains(getPage(gallery.routes(), "/reveries/admin/users/anna?shared=anna", "root:rootpw"), "Share link created.") {
 		t.Error("a created share link is not shown")
 	}
 }

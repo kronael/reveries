@@ -241,7 +241,7 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 			rows = append(rows, lane.browseRow)
 		}
 		if seed.Embedding() == nil && len(seed.SimilarityHash().Data) == 0 {
-			page.Note = "This photo has not been analysed yet, so similar photos cannot be found."
+			page.Note = "The gallery has not compared this photo yet. Similar photos appear here later."
 		} else if !matched {
 			page.Note = "No other photos look similar to this one."
 		}

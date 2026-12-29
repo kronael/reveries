@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { formatDay, humanizeDuration, tagName } from '../utils/format'
+import { formatDay, formatDayTime, humanizeDuration, tagName } from '../utils/format'
 import { VirtualScroll } from './VirtualScroll'
 
 function tileName(item: Item) {
@@ -38,7 +38,7 @@ function Cell({item, members, width, height, onOpen}: StackCell & {onOpen: (memb
         data-id={item.id} width={width} height={height} loading="lazy" />
       {item.type === 'video' && <span className="video-badge">▶ {humanizeDuration(item.seconds || 0)}</span>}
     </button>
-    {editable && <button className="select-tile" tabIndex={-1} aria-label={`Select ${item.id}`}
+    {editable && <button className="select-tile" tabIndex={-1} aria-label={`Select ${item.type === 'video' ? 'video' : 'photo'} from ${formatDayTime(item.date)}`}
       aria-pressed={selected.has(item.id)} onClick={event => toggle(item.id, event.shiftKey)}>
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="10" /><path d="m7 12 3.5 3.5L17 9" /></svg>

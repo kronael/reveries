@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
-import { findTile, renderGallery, menuAction, tile, tiles } from './test/gallery'
+import { check, findTile, renderGallery, menuAction, tile, tiles } from './test/gallery'
 import { imageEntry, item, searchPage } from './test/fixtures'
 import { worker } from './test/server'
 
@@ -23,7 +23,7 @@ describe('responsive screens', () => {
     const corner = () => document.elementFromPoint(box.left + 22, box.top + 22)?.closest('button')
     expect(corner()).toBe(open)
     await menuAction('Select photos')
-    expect(corner()?.getAttribute('aria-label')).toBe('Select photo-1')
+    expect(corner()?.getAttribute('aria-label')).toMatch(/^Select photo from .*2024/)
   })
 
   it('keeps the phone title, count and Actions menu on screen at 390 px', async () => {
@@ -67,7 +67,7 @@ describe('responsive screens', () => {
   })
 
   /** The phone toolbox clears the sheet and retains accessible names without labels. */
-  it('shows the viewer tools in an open toolbox and icons only without Tool labels', async () => {
+  it('shows the viewer tools in an open toolbox and icons only without Names under buttons', async () => {
     await page.viewport(390, 844)
     seed()
     const viewer = renderGallery('/view/photo-0')
@@ -97,7 +97,7 @@ describe('responsive screens', () => {
     viewer.unmount()
     const home = renderGallery('/')
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
-    const labels = screen.getByRole('checkbox', {name: 'Tool labels'}) as HTMLInputElement
+    const labels = screen.getByRole('checkbox', {name: 'Names under buttons'}) as HTMLInputElement
     expect(labels.checked).toBe(true)
     await userEvent.click(labels)
     expect(JSON.parse(localStorage.getItem('gallery-single-view')!).state.toolLabels).toBe(false)
@@ -179,9 +179,9 @@ describe('responsive screens', () => {
     window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
     renderGallery('/faces/seed/1')
-    expect(await screen.findByText('This person was sorted anew.')).toBeTruthy()
+    expect(await screen.findByText('The gallery sorted the faces again. Look for this person in People.')).toBeTruthy()
     expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=face%3Aseed.1')
-    expect(screen.queryByText(/No photos match/)).toBeNull()
+    expect(screen.queryByText(/no photos here/)).toBeNull()
     await userEvent.click(screen.getByRole('button', {name: 'Back to People'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/people'))
   })
@@ -369,7 +369,7 @@ describe('responsive screens', () => {
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
     await menuAction('Details')
-    await userEvent.click(await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Show on map'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?lat=0&lng=0&zoom=14&q=tag%3Asummer'))
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
@@ -638,9 +638,9 @@ describe('responsive screens', () => {
     seed()
     renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(await screen.findByRole('button', {name: 'Actions'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Open map'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Show on map'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?q=tag%3Asummer'))
-    await menuAction('View photos')
+    await menuAction('Show photos')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
   })
 
@@ -703,7 +703,7 @@ describe('responsive screens', () => {
     home.unmount()
     const photos = renderGallery('/photos')
     expect(await screen.findByRole('button', {name: 'Actions'})).toBeTruthy()
-    expect(screen.queryByRole('button', {name: 'Select photo-0'})).toBeNull()
+    expect(check('photo-0')).toBeNull()
     photos.unmount()
     const viewer = renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})

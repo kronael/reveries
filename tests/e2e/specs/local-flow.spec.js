@@ -198,7 +198,7 @@ test('plain browse rails and native media gestures use real previews', async ({b
       Math.min(max, card.getBoundingClientRect().left - left + node.scrollLeft))]
     return Math.min(...stops.map(stop => Math.abs(node.scrollLeft - stop)))
   })).toBeLessThanOrEqual(2)
-  await expect(page.getByRole('button', {name: /^Next groups in /})).toHaveCount(0)
+  await expect(page.getByRole('button', {name: /^Next albums in /})).toHaveCount(0)
   const railBox = await rail.boundingBox()
   for (let swipe = 0; swipe < 2; swipe++) {
     const y = railBox.y + railBox.height / 3
@@ -215,8 +215,8 @@ test('plain browse rails and native media gestures use real previews', async ({b
   await mousePage.goto('browse/years')
   const mouseRail = mousePage.locator('.group-rail').first()
   await expect(mouseRail.locator('.group-card')).toHaveCount(3)
-  await mousePage.getByRole('button', {name: /^Next groups in /}).first().click()
-  await mousePage.getByRole('button', {name: /^Next groups in /}).first().click()
+  await mousePage.getByRole('button', {name: /^Next albums in /}).first().click()
+  await mousePage.getByRole('button', {name: /^Next albums in /}).first().click()
   await expect.poll(() => mouseRail.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
   await settled(mouseRail)
   assertClean(mouseWatch)
@@ -563,9 +563,9 @@ test('fresh import survives writes and restart, then reloads every incremental s
   await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
 
   await search(page, 'broken', 'button')
-  await expect(page.getByText('Description search is unavailable.')).toBeVisible()
+  await expect(page.getByText('Search cannot see what is in the photos right now.')).toBeVisible()
   await search(page, 'dog', 'button')
-  await expect(page.getByText('Description search is unavailable.')).toHaveCount(0)
+  await expect(page.getByText('Search cannot see what is in the photos right now.')).toHaveCount(0)
   await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
 
   const stream = second.waitForResponse(response => response.url().endsWith('/api/events/stream'))

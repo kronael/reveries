@@ -18,7 +18,7 @@ describe('standalone map', () => {
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
     renderGallery('/map?lat=abc&lng=16.6')
     expect(await screen.findByRole('button', {name: 'Zoom in'})).toBeTruthy()
-    expect(await screen.findByText('No photos have a location.')).toBeTruthy()
+    expect(await screen.findByText('No photos in this part of the map.')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -34,7 +34,7 @@ describe('standalone map', () => {
     await waitFor(() => expect(requests.some(url => url.searchParams.get('limit') === '1000')).toBe(true))
     const q = requests.find(url => url.searchParams.get('limit') === '1000')!.searchParams.get('q')!
     expect(q).toMatch(/^latitude in \[.+\] longitude in \[.+\] tag:summer$/)
-    expect(screen.getByRole('button', {name: 'Marker'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: /^Photo from /})).toBeTruthy()
   })
 
   it('groups photos of one place and opens their dates', async () => {
@@ -42,8 +42,8 @@ describe('standalone map', () => {
       item({id: `photo-${index}`, date: `2024-06-0${index + 1}T12:00:00.000Z`, lat: 0, lng: 0}))))))
     renderGallery('/map?lat=0&lng=0&zoom=14')
     await userEvent.click(await screen.findByText('5'))
-    expect(await screen.findAllByRole('img', {name: /^Photo 2024/})).toHaveLength(5)
-    await userEvent.click(screen.getByRole('button', {name: 'View all from 1 June 2024 to 5 June 2024'}))
+    expect(await screen.findAllByRole('img', {name: /^Photo from .* June 2024/})).toHaveLength(5)
+    await userEvent.click(screen.getByRole('button', {name: 'Show all from 1 June 2024 to 5 June 2024'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toContain('/photos?q=date+in'))
   })
 
@@ -53,10 +53,10 @@ describe('standalone map', () => {
       ? new HttpResponse('down', {status: 500}) : HttpResponse.json(searchPage([]))))
     renderGallery('/map')
     await screen.findByRole('alert')
-    expect(screen.queryByText('No photos have a location.')).toBeNull()
+    expect(screen.queryByText('No photos in this part of the map.')).toBeNull()
     failing = false
     await userEvent.click(screen.getByRole('button', {name: 'Retry'}))
-    expect(await screen.findByText('No photos have a location.')).toBeTruthy()
+    expect(await screen.findByText('No photos in this part of the map.')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -78,7 +78,7 @@ describe('standalone map', () => {
     await page.viewport(390, 844)
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
     renderGallery('/map')
-    await screen.findByText('No photos have a location.')
+    await screen.findByText('No photos in this part of the map.')
     const credit = document.querySelector('.leaflet-control-attribution')!
     expect(getComputedStyle(credit).backgroundColor).toBe('rgb(33, 33, 30)')
     expect(getComputedStyle(credit).color).toBe('rgb(190, 187, 178)')

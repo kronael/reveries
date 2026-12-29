@@ -1,15 +1,17 @@
 {{define "title"}}{{if .Returning}}Welcome back{{else if .Invite}}Join Reveries{{else}}Sign in{{end}}{{end}}
 {{define "content"}}
 <h1>{{if .Returning}}Welcome back{{else if .Invite}}Join Reveries{{else}}Sign in to Reveries{{end}}</h1>
-<p>Reveries is a private family photo and video gallery. Invited users can browse their albums,
-  search for photos, and add tags and comments.</p>
+{{if .Returning}}<p>This link opens your account on this device. Choose how you want to sign in from now on.</p>
+{{else if .Invite}}<p>You are invited to a private family photo and video gallery. Choose how you want to sign in from now on.</p>
+{{else}}<p>Reveries is a private family photo and video gallery. Invited people can look at albums,
+  search for photos, and add tags and comments.</p>{{end}}
 <div class="short-form sign-in">
   {{if .PasskeyHost}}
   <form method="post" hidden data-host="{{.PasskeyHost}}" action="{{.AssetBase}}auth/{{if .Invite}}new-passkey{{else}}passkey{{end}}" data-next="{{if .Invite}}{{.AssetBase}}auth/{{else}}{{.Next}}{{end}}">
     {{if .Invite}}<input type="hidden" name="invite" value="{{.Invite}}">
     {{if not .Returning}}<label>Your name<input name="name" autocomplete="name" required></label>{{end}}{{end}}
     <button class="primary">{{if .Invite}}Create a passkey{{else}}Sign in with a passkey{{end}}</button>
-    <p class="note">A passkey is a key in your device. You open it with your fingerprint, face or screen lock.</p>
+    <p class="note">A passkey takes the place of a password. Your device keeps it, and you open it with your fingerprint, face or screen lock.</p>
     <p role="alert"></p>
   </form>
   {{if .Invite}}<p>This browser cannot make a passkey here. Open this link in Safari or Chrome.</p>{{end}}
@@ -22,7 +24,7 @@
   <a class="button secondary" href="{{.Href}}">Continue with {{.Label}}</a>
   {{end}}
   {{end}}
-  {{if and .Invite (not .Returning)}}<a class="button secondary" href="{{.Member}}">I have an account. Sign in and add this invite</a>{{end}}
+  {{if and .Invite (not .Returning)}}<a class="button secondary" href="{{.Member}}">I have an account already</a>{{end}}
   {{if not .Invite}}
   {{if or .Providers .PasskeyHost}}<details class="password-sign-in"{{if .Error}} open{{end}}>
     <summary>Sign in with a password</summary>

@@ -23,11 +23,13 @@ export function NavBar({children}: {children?: ReactNode}) {
   const text = route.viewer ? caption
     : route.home || route.name === 'browse' ? config.title
     : route.name === 'plugin-status' ? 'Plugins'
-    : route.name === 'similar' ? 'Similar'
-    : route.category ? '' : page.title + count
+    : route.name === 'similar' ? 'Similar photos'
+    : route.category ? 'More stories' : page.title + count
+  const tab = route.name === 'browse' ? route.category[0].toUpperCase() + route.category.slice(1)
+    : route.home && route.query ? page.title : text
   useEffect(() => {
-    document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
-  }, [text, config.title])
+    document.title = tab && tab !== config.title ? `${tab} · ${config.title}` : config.title ?? ''
+  }, [tab, config.title])
   const naming = usePersonName()
   const homeButton = <button className="icon in-tabs" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>
   if (selectMode && (panel === 'tag' || panel === 'move' || panel === 'zip')) return null
@@ -52,7 +54,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     {selectMode ? <SelectionBar /> : <>
       <SortControl />
       {route.name === 'similar' && <button onClick={() =>
-        go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
+        go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>Show as list</button>}
       {canSearch && !route.query && <button className="icon in-tabs" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"

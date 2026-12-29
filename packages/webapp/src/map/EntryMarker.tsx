@@ -14,12 +14,12 @@ export function EntryMarker({entry, onOpen}: {entry: GeoItem, onOpen: (id: strin
   const icon = useMemo(() => L.icon({iconUrl: getHigherPreviewUrl(entry.previews, 64) || '',
     iconSize: sizeIn(entry, 64)}), [entry])
   const [width, height] = sizeIn(entry, 320)
-  return <Marker position={[entry.lat, entry.lng]} icon={icon}>
+  return <Marker position={[entry.lat, entry.lng]} icon={icon} alt={`Photo from ${formatDayTime(entry.date)}`}>
     <Popup closeButton={false} minWidth={width} maxWidth={width}>
       <img src={getHigherPreviewUrl(entry.previews, 320) || undefined} onClick={() => onOpen(entry.id)}
-        alt={`Photo ${entry.date} ${entry.id}`} width={width} height={height} />
+        alt={`Photo from ${formatDayTime(entry.date)}`} width={width} height={height} />
       <button onClick={() => onOpen(entry.id)}>Open photo</button>
-      <p>Date: {formatDayTime(entry.date)}</p>
+      <p>{formatDayTime(entry.date)}</p>
     </Popup>
   </Marker>
 }

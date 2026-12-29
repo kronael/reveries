@@ -118,9 +118,9 @@ func (gallery *Gallery) passkeyRoutes() map[string]http.Handler {
 				} else {
 					gallery.refusedSignIn(request, "Passkey refused: "+server.ErrorChain(err))
 				}
-				message := "The passkey was not accepted"
+				message := "This passkey does not work here. Try again, or sign in another way."
 				if errors.Is(err, errPasskeyExpired) || errors.Is(err, errInviteUnavailable) {
-					message = err.Error()
+					message = sentence(err.Error())
 				}
 				writeError(writer, http.StatusBadRequest, message)
 			}

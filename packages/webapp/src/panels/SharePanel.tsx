@@ -33,7 +33,7 @@ export function SharePanel() {
     try {
       const next = await request<Entry['share']>(path, {method, body: fields && new URLSearchParams(fields)})
       setShare(id, next)
-      if (fields?.name) await copy(next!.url, 'The address changed. The new link is copied.', 'The address changed. Tap Copy link.')
+      if (fields?.name) await copy(next!.url, 'The link changed. The new link is copied.', 'The link changed. Choose Copy link.')
     } catch (reason) { say((reason as Error).message, true) }
     setSaving(false)
   }
@@ -50,7 +50,7 @@ export function SharePanel() {
   return <div className="share">
     {share ? <>
       <LinkAddress key={share.name} url={url} name={share.name} onRename={name => void change(linkPath, 'POST', {name})} />
-      <small>Type a name of your own there: the old address stops working, and letters after the name keep strangers out.</small>
+      <small>You can type a name into the link. The old link then stops working, and letters after the name keep strangers out.</small>
     </> : <input aria-label="Link" readOnly value={url} onFocus={event => event.target.select()} />}
     <button className="primary" disabled={saving} onClick={() => void copy(url, 'Link copied.', 'Could not copy. Select the link above and copy it.')}>Copy link</button>
     {'share' in navigator && <button disabled={saving} onClick={() => void navigator.share({url}).catch(() => {})}>Share with an app</button>}

@@ -57,8 +57,7 @@ export function usePersonName() {
         navigate(photosPath(tagQuery(name)), {replace: true, state: location.state})
       }
     } catch (reason) {
-      setFailed({at: location.key, reason: reason instanceof TypeError
-        ? 'No connection. Try again.' : (reason as Error).message})
+      setFailed({at: location.key, reason: (reason as Error).message})
     } finally {
       release?.()
       setSaving(false)

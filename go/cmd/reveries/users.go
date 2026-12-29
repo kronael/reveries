@@ -236,7 +236,7 @@ func validateUsers(users []userConfig) error {
 		}
 	}
 	if !admin {
-		return errors.New("no admin user")
+		return errors.New("the gallery needs an admin, and no user is one")
 	}
 	return nil
 }

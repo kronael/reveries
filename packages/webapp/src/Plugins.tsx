@@ -33,10 +33,7 @@ export default function Plugins() {
     <div className="mx-auto max-w-(--content) wrap-anywhere">
       {failed ? <div className="space-y-3">
         <p role="alert">Could not load plugins.</p>
-        <button type="button" onClick={() => {
-          setFailed(false)
-          setAttempt(attempt + 1)
-        }}>Retry</button>
+        <button type="button" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>Retry</button>
       </div> : !plugins ? <p role="status">Loading plugins…</p> :
         !plugins.length ? <p>No plugins registered.</p> :
         <ul className="divide-y divide-(--line)">
@@ -44,15 +41,12 @@ export default function Plugins() {
             const status = plugin.ready ? 'Ready' :
               plugin.state === 'failed' ? 'Registration failed' : 'Unavailable'
             const error = plugin.error || plugin.healthError
-            const hasDetails = plugin.version || plugin.apiVersion ||
-              plugin.capabilities.length > 0
+            const hasDetails = plugin.version || plugin.apiVersion || plugin.capabilities.length > 0
             return <li key={JSON.stringify([plugin.name, plugin.kind, plugin.url])}
               className="space-y-1 py-4 first:pt-0">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <strong className="text-lg">{plugin.name}</strong>
-                <p className={plugin.ready ? 'text-(--ink-2)' : 'text-(--danger)'}>
-                  {status}
-                </p>
+                <p className={plugin.ready ? 'text-(--ink-2)' : 'text-(--danger)'}>{status}</p>
               </div>
               {plugin.url && plugin.url !== plugin.name &&
                 <p className="text-(--ink-2)">{plugin.url}</p>}

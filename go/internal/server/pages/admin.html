@@ -32,12 +32,12 @@
 
 {{define "users"}}
 <div class="list">
-  <div class="row list-head" aria-hidden="true"><span>User</span><span>Role</span><span>Access</span><span>Sign-in</span></div>
+  <div class="row list-head" aria-hidden="true"><span>User</span><span>Role</span><span>Can see</span><span>Sign-in</span></div>
   {{range .Users}}
   <a class="row" id="user-{{.Username}}" href="{{$.Base}}users/{{.Path}}">
     <span>{{if .Name}}<strong>{{.Name}}</strong><small>{{.Username}}</small>{{else}}<strong>{{.Username}}</strong>{{end}}</span>
     <span>{{if .Admin}}Admin{{else}}Member{{end}}</span>
-    <span><span class="sr-only">Current access: </span>{{.Access}}</span>
+    <span><span class="sr-only">Can see </span>{{.Access}}</span>
     <span>{{.SignIn}}</span>
   </a>
   {{else}}<p class="note">No users to show.</p>{{end}}
@@ -49,9 +49,9 @@
 <section class="box">
   <h2>Summary</h2>
   <dl>
-    {{if .Name}}<div><dt>Display name</dt><dd>{{.Name}}</dd></div>{{end}}
+    {{if .Name}}<div><dt>Username</dt><dd>{{.Username}}</dd></div>{{end}}
     <div><dt>Role</dt><dd>{{if .Admin}}Admin{{else}}Member{{end}}</dd></div>
-    <div><dt>Current access</dt><dd>{{.Access}}</dd></div>
+    <div><dt>Can see</dt><dd>{{.Access}}</dd></div>
     <div><dt>Sign-in</dt><dd>{{.SignIn}}</dd></div>
     <div><dt>Photo filter</dt><dd>{{if .Filter}}<code>{{.Filter}}</code>{{else}}All photos{{end}}</dd></div>
   </dl>
@@ -61,11 +61,11 @@
   <form method="post" action="{{$.Base}}users">
     <input type="hidden" name="username" value="{{.Username}}">
     <label>Photos this user can see<input name="filter" aria-describedby="filter-help" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="filter-help">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
+    <p class="note" id="filter-help">Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag.</p>
     <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
     <label>New password<input aria-describedby="password-help" type="password" name="password" autocomplete="new-password"></label>
-    <p class="note" id="password-help">Leave blank to keep the current password.</p>
-    <button class="primary" type="submit">Save {{.Username}}</button>
+    <p class="note" id="password-help">Leave empty to keep the current password.</p>
+    <button class="primary" type="submit">Save {{$.Title}}</button>
   </form>
 </section>
 {{if .Links}}
@@ -73,7 +73,7 @@
   <h2>Linked accounts</h2>
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
   {{if .Linked}}<form method="post" action="{{$.Base}}users/{{$.User.Path}}/unlink/{{.Name}}">
-    <button type="submit">Unlink {{.Label}} from {{$.User.Username}}</button>
+    <button type="submit">Unlink {{.Label}} from {{$.Title}}</button>
   </form>{{end}}
   {{end}}
 </section>
@@ -82,28 +82,28 @@
 <section class="box">
   <h2>Sign-in link</h2>
   <form method="post" action="{{$.Base}}users/{{.Path}}/sign-in-link">
-    <p class="note">For a lost phone or passkey. The link works once, for seven days, and opens this same account. If the phone was stolen, unlink its passkey as well.</p>
-    <button type="submit">Create sign-in link for {{.Username}}</button>
+    <p class="note">For somebody who lost their phone or passkey. The link works once, within 7 days, and opens this same account. If the phone was stolen, unlink its passkey too.</p>
+    <button type="submit">Create sign-in link for {{$.Title}}</button>
   </form>
 </section>
 {{end}}
 {{if or .ShareLink .CanShare}}
 <section class="box">
-  <h2>Album share link</h2>
+  <h2>Link to these photos</h2>
   {{if .ShareLink}}<label>Share link<input readonly value="{{.ShareLink}}"></label>{{end}}
   {{if .ShareLink}}<form method="post" action="{{$.Base}}users/{{.Path}}/cancel-share">
-    <button type="submit">Remove share link for {{.Username}}</button>
+    <button type="submit">Stop share link for {{$.Title}}</button>
   </form>{{else}}<form method="post" action="{{$.Base}}users/{{.Path}}/share">
-    <p class="note">Read-only access for anyone with the link, including guests.</p>
-    <button type="submit">Create share link for {{.Username}}</button>
+    <p class="note">Anyone with the link can look at the photos of this user without an account. They cannot change anything.</p>
+    <button type="submit">Create share link for {{$.Title}}</button>
   </form>{{end}}
 </section>
 {{end}}
 <section class="box">
   <h2>Delete user</h2>
   <form method="post" action="{{$.Base}}users/{{.Path}}/delete">
-    <label><input type="checkbox" required>Yes, delete {{.Username}}: they lose all access</label>
-    <button class="danger" type="submit">Delete {{.Username}}</button>
+    <label><input type="checkbox" required>Yes, delete {{$.Title}}. They can no longer sign in or see photos.</label>
+    <button class="danger" type="submit">Delete {{$.Title}}</button>
   </form>
 </section>
 {{end}}
@@ -115,9 +115,10 @@
     <input type="hidden" name="new" value="1">
     <label>Username<input name="username" value="{{.Form.Get "username"}}" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label>Photos this user can see<input name="filter" value="{{.Form.Get "filter"}}" aria-describedby="filter-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="filter-help">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
+    <p class="note" id="filter-help">Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag.</p>
     <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
-    <label>Password (optional)<input type="password" name="password" autocomplete="new-password"></label>
+    <label>Password<input type="password" name="password" autocomplete="new-password" aria-describedby="password-help"></label>
+    <p class="note" id="password-help">Leave empty for somebody who signs in another way.</p>
     <button class="primary" type="submit">Create user</button>
   </form>
 </section>
@@ -126,12 +127,12 @@
 {{define "invites"}}
 {{if not .CanCreateInvite}}<p class="note">To create invites, set <code>server.publicUrl</code> to the https address of the gallery.</p>{{end}}
 <div class="list">
-  {{if .Invites}}<div class="row list-head" aria-hidden="true"><span>Link name</span><span>Status</span><span>Access</span><span>Expires</span></div>{{end}}
+  {{if .Invites}}<div class="row list-head" aria-hidden="true"><span>Invite</span><span>Status</span><span>Can see</span><span>Expires</span></div>{{end}}
   {{range .Invites}}
   <a class="row" href="{{$.Base}}invites/{{.Path}}">
     <span><strong>{{.Token}}</strong><small>{{if .User}}Sign-in link{{else if .Admin}}Admin{{else}}Member{{end}}</small></span>
     <span>{{.Status}}<small>{{.Uses}}</small></span>
-    <span>{{.Filter}}</span>
+    <span>{{.Photos}}</span>
     <span>{{.Expires}}</span>
   </a>
   {{else}}<p class="note">No invites. An invite is a link that lets a person create an account, or adds photos to the account they have.</p>{{end}}
@@ -154,14 +155,15 @@
     <div><dt>Uses</dt><dd>{{.Uses}}</dd></div>
     <div><dt>Expires</dt><dd>{{.Expires}}</dd></div>
     {{if not .User}}<div><dt>Role</dt><dd>{{if .Admin}}Admin{{else}}Member{{end}}</dd></div>{{end}}
-    <div><dt>Access</dt><dd>{{.Filter}}</dd></div>
+    <div><dt>Can see</dt><dd>{{.Photos}}</dd></div>
+    {{if .Filter}}<div><dt>Photo filter</dt><dd><code>{{.Filter}}</code></dd></div>{{end}}
   </dl>
 </section>
 <section class="box">
-  <h2>Revoke link</h2>
+  <h2>Stop link</h2>
   <form method="post" action="{{$.Base}}invites/{{.Path}}/revoke">
-    <p class="note">The link stops working and accounts stay. If you use the name again, old messages open the new link.</p>
-    <button class="danger" type="submit">Revoke link</button>
+    <p class="note">The link stops working. People who joined with it keep their accounts.</p>
+    <button class="danger" type="submit">Stop link</button>
   </form>
 </section>
 {{end}}
@@ -172,7 +174,7 @@
 <section class="box">
   <form method="post" action="{{.Base}}invites">
     <label>Invite link <code>{{.JoinURL}}</code><input name="name" value="{{.Form.Get "name"}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, digits and single hyphens" placeholder="random" aria-describedby="invite-name-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="invite-name-help">The last part is random. A name you type there gets letters after it, so nobody can guess it.</p>
+    <p class="note" id="invite-name-help">Leave empty for a random link. Or type a name: letters are added after it, so nobody can guess the link.</p>
     <fieldset class="tiles">
       <legend>Works for</legend>
       {{$days := or (.Form.Get "days") "7"}}
@@ -181,15 +183,15 @@
       <label><input type="radio" name="days" value="365"{{if eq $days "365"}} checked{{end}}>1 year</label>
       <label><input type="radio" name="days" value="forever"{{if eq $days "forever"}} checked{{end}}>For ever</label>
     </fieldset>
-    <label>Photos invitees can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="invite-filter-help"></label>
-    <p class="note" id="invite-filter-help">A person who has an account already keeps their photos and gets these too.</p>
+    <label>Photos the invited person can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="invite-filter-help"></label>
+    <p class="note" id="invite-filter-help">Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag. Somebody who has an account keeps their photos and gets these too.</p>
     {{$uses := or (.Form.Get "maxUses") "1"}}
     <details{{if ne $uses "1"}} open{{end}}>
       <summary>For more than one person</summary>
-      <label>How many may use it<input type="number" name="maxUses" min="1" value="{{$uses}}" required></label>
+      <label>How many people can use it<input type="number" name="maxUses" min="1" value="{{$uses}}" required></label>
     </details>
     <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
-    <p class="note">Admins can manage all users and issue invites. Only admins see photos tagged hidden.</p>
+    <p class="note">An admin manages users and invites, and sees photos with the tag “hidden” too.</p>
     <button class="primary" type="submit">Create invite link</button>
   </form>
 </section>
@@ -198,15 +200,15 @@
 
 {{define "links"}}
 <div class="list">
-  {{if .Links}}<div class="row list-head" aria-hidden="true"><span>Link name</span><span>Status</span><span>Shared by</span><span>Expires</span></div>{{end}}
+  {{if .Links}}<div class="row list-head" aria-hidden="true"><span>Photo</span><span>Status</span><span>Shared by</span><span>Expires</span></div>{{end}}
   {{range .Links}}
   <a class="row" href="{{$.Base}}links/{{.Path}}">
-    <span><strong>{{.Name}}</strong></span>
+    <span><strong>{{.Title}}</strong><small>{{.Name}}</small></span>
     <span>{{.Status}}</span>
     <span>{{.User}}</span>
     <span>{{.Expires}}</span>
   </a>
-  {{else}}<p class="note">No photo links. A user shares a photo from its Share button.</p>{{end}}
+  {{else}}<p class="note">No photo links. To make one, open a photo and choose Share.</p>{{end}}
 </div>
 {{end}}
 
@@ -233,7 +235,7 @@
 {{end}}
 
 {{define "access"}}
-<p class="note" id="access-label">Visible photos per user.</p>
+<p class="note" id="access-label">How many photos each user sees. A guest has no account.</p>
 <div class="scroll" role="region" aria-labelledby="access-label" tabindex="0">
 <table>
   <thead>

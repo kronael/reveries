@@ -30,6 +30,7 @@ func TestListNameTitles(t *testing.T) {
 		{`(path:"cars") (year:2024 month:2 day:1)`, "Folder cars · 1 February 2024"},
 		{"date in ['2024-09-01':'2024-09-06']", "1 September 2024 to 6 September 2024"},
 		{"date in ['2024-09-01':'2024-09-01']", "1 September 2024"},
+		{`path:"Trash"`, "Trash"},
 		{"date in ['2024-09':'2024-10']", "date in ['2024-09':'2024-10']"},
 		{"month:02", "month:02"},
 		{"year:2024 month:13", "year:2024 month:13"},
@@ -112,6 +113,14 @@ func TestDayQuery(t *testing.T) {
 	for _, date := range []string{"", "2024", "2024-13-01T00:00:00Z", "undated"} {
 		if got := dayQuery(date); got != "" {
 			t.Errorf("dayQuery(%q) = %q, want empty", date, got)
+		}
+	}
+}
+
+func TestAnErrorIsASentence(t *testing.T) {
+	for text, want := range map[string]string{"": "", "no user": "No user.", "šárka is gone.": "Šárka is gone."} {
+		if got := sentence(text); got != want {
+			t.Errorf("%q = %q, want %q", text, got, want)
 		}
 	}
 }

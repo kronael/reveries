@@ -31,7 +31,7 @@ async function openShare(share?: Link, type: 'image' | 'video' = 'image', signed
       requests.push(`${params.name} ${body}`)
       const fields = new URLSearchParams(body)
       if (fields.get('name') === 'taken')
-        return HttpResponse.json({error: {message: 'Failed to change the photo link'}}, {status: 500})
+        return HttpResponse.json({error: {message: 'The link was not changed. Try again.'}}, {status: 500})
       await delay(100)
       const days = fields.get('days')
       current = days ? {...current!, expires: days === 'forever' ? undefined : inDays(Number(days))}
@@ -117,11 +117,11 @@ it('renames the link where its last part stands, keeping the old address away fr
   const {panel, requests} = await openShare(address(random))
   const write = spyClipboard()
   const field = await lastPart(panel)
-  expect(panel.getByText('Type a name of your own there: the old address stops working, and letters after the name keep strangers out.')).toBeTruthy()
+  expect(panel.getByText('You can type a name into the link. The old link then stops working, and letters after the name keep strangers out.')).toBeTruthy()
   await userEvent.fill(field, 'Léto u řeky!')
   // The tap that leaves the field copies the new address, not the one that is about to stop.
   await userEvent.click(panel.getByRole('button', {name: 'Copy link'}), {force: true})
-  expect((await panel.findByRole('status')).textContent).toBe('The address changed. The new link is copied.')
+  expect((await panel.findByRole('status')).textContent).toBe('The link changed. The new link is copied.')
   expect(write.mock.calls).toEqual([['https://g.example/s/leto-u-reky-abcd2345']])
   expect(requests).toEqual([`${random} name=leto-u-reky`])
   expect((await lastPart(panel)).value).toBe('leto-u-reky')
@@ -147,7 +147,7 @@ it('says why a name was not taken and shows the address that still works', async
   const {panel} = await openShare(address(random))
   await userEvent.fill(await lastPart(panel), 'taken')
   await userEvent.keyboard('{Enter}')
-  expect((await panel.findByRole('alert')).textContent).toBe('Failed to change the photo link')
+  expect((await panel.findByRole('alert')).textContent).toBe('The link was not changed. Try again.')
   expect((await lastPart(panel)).value).toBe(random)
 })
 

@@ -18,7 +18,7 @@ import (
 )
 
 var (
-	errPhotoLinkMissing   = errors.New("no such photo link")
+	errPhotoLinkMissing   = errors.New("this link no longer works")
 	errPhotoAlreadyShared = errors.New("photo already shared")
 )
 
@@ -97,19 +97,19 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 	username := server.RequestUser(request.Context())
 	writer.Header().Set("Cache-Control", "no-store")
 	if err := parseForm(writer, request); err != nil {
-		writeError(writer, http.StatusBadRequest, err.Error())
+		writeError(writer, http.StatusBadRequest, sentence(err.Error()))
 		return
 	}
 	photo := request.PostFormValue("photo")
 	now := time.Now().UTC().Truncate(time.Second)
 	expires, ok := linkEnd(cmp.Or(request.PostFormValue("days"), forEver), now)
 	if !ok {
-		writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days", maxLinkDays))
+		writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days.", maxLinkDays))
 		return
 	}
 	name, err := secretName(strings.TrimSpace(request.PostFormValue("name")))
 	if err != nil {
-		writeError(writer, http.StatusBadRequest, err.Error())
+		writeError(writer, http.StatusBadRequest, sentence(err.Error()))
 		return
 	}
 	generation := gallery.snapshot()
@@ -119,23 +119,23 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		return
 	}
 	if generation == nil || generation.byID[photo] == nil || !shown(photo) {
-		writeError(writer, http.StatusNotFound, "Photo not found")
+		writeError(writer, http.StatusNotFound, "Photo not found.")
 		return
 	}
 	public, err := gallery.query(request, []*query.Entry{generation.byID[photo]}, server.NotHidden)
 	if err != nil || len(public) == 0 {
-		writeError(writer, http.StatusConflict, "This photo is hidden. Remove the tag hidden to share it")
+		writeError(writer, http.StatusConflict, "This photo is hidden. Remove the tag “hidden” to share it.")
 		return
 	}
 	previews := server.MetaEntryOf(generation.byID[photo].Fields).Previews
 	if server.LargestImagePreview(previews) == "" {
-		writeError(writer, http.StatusConflict, "This photo has no preview yet")
+		writeError(writer, http.StatusConflict, "This photo is not ready yet. Try again in a few minutes.")
 		return
 	}
 	if video := sharedVideo(generation.byID[photo]); video != "" {
 		if err := extractor.StripVideoMetadata(request.Context(), filepath.Join(gallery.StorageDir, video)); err != nil {
 			gallery.errorf("Failed to prepare a shared video: %s", server.ErrorChain(err))
-			writeError(writer, http.StatusInternalServerError, "Failed to prepare the video for sharing")
+			writeError(writer, http.StatusInternalServerError, "The video could not be prepared for sharing. Try again.")
 			return
 		}
 	}
@@ -151,10 +151,10 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 	})
 	switch {
 	case errors.Is(err, errPhotoAlreadyShared):
-		writeError(writer, http.StatusConflict, "You already share this photo")
+		writeError(writer, http.StatusConflict, "This photo has a link already. Reload the page to see it.")
 	case err != nil:
 		gallery.errorf("Failed to save a photo link: %s", server.ErrorChain(err))
-		writeError(writer, http.StatusInternalServerError, "Failed to save the photo link")
+		writeError(writer, http.StatusInternalServerError, "The link was not saved. Try again.")
 	default:
 		writeJSON(writer, http.StatusCreated, gallery.photoLinkAnswer(request, link))
 	}
@@ -183,11 +183,11 @@ func (gallery *Gallery) stopPhotoLink(name string, allowed func(photoLinkConfig)
 
 func (gallery *Gallery) writePhotoLinkError(writer http.ResponseWriter, err error, doing string) {
 	if errors.Is(err, errPhotoLinkMissing) {
-		writeError(writer, http.StatusNotFound, "No such photo link")
+		writeError(writer, http.StatusNotFound, "This link no longer works. Reload the page.")
 		return
 	}
 	gallery.errorf("Failed to %s a photo link: %s", doing, server.ErrorChain(err))
-	writeError(writer, http.StatusInternalServerError, "Failed to "+doing+" the photo link")
+	writeError(writer, http.StatusInternalServerError, "The link was not changed. Try again.")
 }
 
 // handlePhotoLinkChange gives a link another end, or another name and with it
@@ -195,14 +195,14 @@ func (gallery *Gallery) writePhotoLinkError(writer http.ResponseWriter, err erro
 func (gallery *Gallery) handlePhotoLinkChange(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 	if err := parseForm(writer, request); err != nil {
-		writeError(writer, http.StatusBadRequest, err.Error())
+		writeError(writer, http.StatusBadRequest, sentence(err.Error()))
 		return
 	}
 	days, expires := request.PostFormValue("days"), time.Time{}
 	if days != "" {
 		var ok bool
 		if expires, ok = linkEnd(days, time.Now().UTC().Truncate(time.Second)); !ok {
-			writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days", maxLinkDays))
+			writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days.", maxLinkDays))
 			return
 		}
 	}
@@ -210,7 +210,7 @@ func (gallery *Gallery) handlePhotoLinkChange(writer http.ResponseWriter, reques
 	if request.PostForm.Has("name") {
 		var err error
 		if renamed, err = secretName(strings.TrimSpace(request.PostFormValue("name"))); err != nil {
-			writeError(writer, http.StatusBadRequest, err.Error())
+			writeError(writer, http.StatusBadRequest, sentence(err.Error()))
 			return
 		}
 	}
@@ -269,13 +269,13 @@ func (gallery *Gallery) handlePhotoLink(writer http.ResponseWriter, request *htt
 	entry, err := gallery.linkedPhoto(request)
 	if err != nil {
 		gallery.errorf("Failed to open a photo link: %s", server.ErrorChain(err))
-		writeError(writer, http.StatusInternalServerError, "Failed to open the photo link")
+		writeError(writer, http.StatusInternalServerError, "The photo did not open. Try again.")
 		return
 	}
 	if entry == nil {
 		err = pages.Denied(writer, http.StatusNotFound, pages.DeniedData{
 			AssetBase: gallery.publicBase(), Title: "This photo is no longer shared",
-			Hint: "The link expired, was stopped or got another address. Ask the person who sent it for a new link.",
+			Hint: "The link ended, was stopped or was changed. Ask the person who sent it for a new link.",
 		})
 	} else {
 		meta := server.MetaEntryOf(entry.Fields)
@@ -293,7 +293,7 @@ func (gallery *Gallery) handlePhotoLink(writer http.ResponseWriter, request *htt
 	}
 	if err != nil {
 		gallery.errorf("Failed to serve a photo link: %s", server.ErrorChain(err))
-		writeError(writer, http.StatusInternalServerError, "Failed to serve the photo link")
+		writeError(writer, http.StatusInternalServerError, "The photo did not open. Try again.")
 	}
 }
 

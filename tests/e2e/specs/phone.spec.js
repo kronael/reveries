@@ -93,7 +93,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
 
           await expect(page.getByRole('heading', { level: 1, name: username })).toBeVisible()
           await expect(page.getByRole('status')).toHaveText(new RegExp(
-            `^${username} added\\. Sees [1-9]\\d* (photos?|videos?|items)\\.$`))
+            `^User added\\. This user sees [1-9]\\d* (photos?|videos?|items)\\.$`))
           await pageFits(page)
           expect(await smallTargets(page, controls)).toEqual([])
           await page.goto('admin/')
@@ -120,7 +120,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
 
           await page.getByLabel('Name', { exact: true }).fill(`Owner ${view}`)
           await page.getByRole('button', { name: 'Save name' }).click()
-          await expect(page.getByText(`Owner ${view}`, { exact: true })).toBeVisible()
+          await expect(page.getByRole('heading', { name: `Owner ${view}` })).toBeVisible()
 
           await page.goto('photos?q=')
           const photo = page.getByRole('button', { name: /^Open photo\b/ }).first()
@@ -128,7 +128,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
           await expect(page).toHaveURL(/\/view\/[a-f0-9]+$/)
           const id = new URL(page.url()).pathname.split('/').at(-1)
           await page.getByRole('link', { name: 'Use as my picture' }).click()
-          const proposed = page.getByRole('img', { name: 'Proposed picture' })
+          const proposed = page.getByRole('img', { name: 'The photo you chose' })
           await expect(proposed).toHaveAttribute('src', new RegExp(id.slice(0, 2) + "/" + id.slice(2, 4) + "/" + id.slice(4)))
           const picture = await proposed.getAttribute('src')
           await page.getByRole('button', { name: 'Use this picture' }).click()
@@ -159,9 +159,9 @@ test.describe('sign-in, admin, account and slideshow', () => {
 
         await press(page.getByRole('button', { name: 'Pause' }), device)
         await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
-        const first = await slide.getAttribute('alt')
+        const first = await slide.getAttribute('data-id')
         await press(page.getByRole('button', { name: 'Next' }), device)
-        await expect(slide).not.toHaveAttribute('alt', first)
+        await expect(slide).not.toHaveAttribute('data-id', first)
         await expect(bar).toHaveJSProperty('offsetTop', 0)
         await expect(bar).toBeVisible()
 

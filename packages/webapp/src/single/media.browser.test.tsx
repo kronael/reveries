@@ -57,7 +57,7 @@ describe('media elements', () => {
     window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one', previews})])}
     renderGallery('/view/one')
     fireEvent.error(document.querySelector(shownPhoto)!)
-    expect((await screen.findByRole('alert')).textContent).toContain("Photo couldn't load.")
+    expect((await screen.findByRole('alert')).textContent).toContain('The photo did not load.')
     expect(document.querySelector('.viewer-media img')).toBeNull()
     await userEvent.click(screen.getByRole('button', {name: 'Retry'}))
     expect(document.querySelector('.viewer-media img')).toBeTruthy()
@@ -89,7 +89,7 @@ describe('media elements', () => {
   it('renders thin media with downloadable sources before full files arrive', () => {
     window.__homeGallery = {sources: [{indexName: 'Camera roll', downloadable: true}]}
     const view = render(<MediaViewImage media={item()} showAnnotations={false} zoomFactor={1} onError={() => {}} />)
-    expect(screen.getByRole('img', {name: 'Media image'})).toBeTruthy()
+    expect(screen.getByRole('img', {name: 'Photo'})).toBeTruthy()
     view.unmount()
     const video = imageEntry({type: 'video',
       files: [{index: 'Camera roll', filename: 'Trips/clip.mp4', size: 4096, type: 'video'}],
@@ -149,7 +149,7 @@ describe('media elements', () => {
     await menuAction('Details')
     expect(screen.queryByText('Face')).toBeNull()
     expect(screen.queryByText('female (~22y)')).toBeNull()
-    expect(screen.queryByText(/Debug annotations/)).toBeNull()
+    expect(screen.queryByText(/Faces and objects/)).toBeNull()
     expect(screen.queryByText(/unknown|~0y/)).toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('cannot quote tag')
     await userEvent.click(screen.getByRole('button', {name: 'summer trip'}))
@@ -207,7 +207,7 @@ describe('media elements', () => {
     seedViewer()
     renderGallery('/view/one')
     await menuAction('Details')
-    const button = await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'})
+    const button = await screen.findByRole('button', {name: 'Show on map'})
     await userEvent.click(button)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toContain('/map?lat=0&lng=0&zoom=14'))

@@ -44,7 +44,7 @@ func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
 			routes := gallery.routes()
 			unknown := adminCall{path: base + "auth/share/unknown"}.serve(routes)
 			if unknown.Code != http.StatusNotFound || len(unknown.Result().Cookies()) != 0 ||
-				!strings.Contains(unknown.Body.String(), "This share link is not valid") ||
+				!strings.Contains(unknown.Body.String(), "This link no longer works") ||
 				!strings.Contains(unknown.Body.String(), "Ask the person who sent it for a new link") ||
 				!strings.HasPrefix(unknown.Header().Get("Content-Type"), "text/html") {
 				t.Errorf("unknown share = %d %s, cookies %v", unknown.Code,
@@ -96,7 +96,7 @@ func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
 			}
 			event := adminCall{method: http.MethodPost, path: base + "api/events", headers: headers}.serve(routes)
 			if event.Code != http.StatusForbidden ||
-				!strings.Contains(event.Body.String(), "A share link cannot change tags") {
+				!strings.Contains(event.Body.String(), "This link only shows photos") {
 				t.Errorf("share event = %d %s", event.Code, event.Body)
 			}
 			for _, path := range accountPaths(gallery) {

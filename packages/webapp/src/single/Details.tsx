@@ -31,15 +31,13 @@ export function Details() {
     {place && <p>{place}</p>}
     {hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({
       lat: String(entry.latitude), lng: String(entry.longitude), zoom: '14', q: route.query,
-    })}`)}>
-      Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})
-    </button>}
+    })}`)}>Show on map</button>}
     {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
     <div className="chips">{entry.tagQueries?.map(tag =>
       tag.query ? <button key={tag.name} onClick={() => go(photosPath(tag.query!))}>{tagName(tag.name)}</button>
         : <span key={tag.name}>{tagName(tag.name)}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>
     {showAnnotations && (!!entry.faces?.length || !!entry.objects?.length) && <section>
-      <h3>Debug annotations</h3>
+      <h3>Faces and objects</h3>
       {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} {!entry.inTrash && <button
         onClick={() => go(photosPath(`face:${entry.id}.${index}`))}>
         {entry.personFaces?.includes(index) ? 'Open this person' : 'Find photos with this face'}</button>}</p>)}
@@ -47,12 +45,13 @@ export function Details() {
     </section>}
     {text && <section><h3>Text in the photo</h3><p className="photo-text">{text}</p></section>}
     <details><summary>Technical details</summary>
-      <p>{entry.width} × {entry.height}</p>
+      <p>{entry.width} × {entry.height} pixels</p>
+      {hasGeo && <p>Position {entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)}</p>}
       {!!exposure.length && <p>{exposure.join(' · ')}</p>}
       {!!entry.files?.length && <section><h3>Files</h3>{entry.files.map(file =>
         <p key={`${file.index}:${file.filename}`} title={file.filename}>
           {file.filename.split(/[\\/]/).pop()} · {humanizeBytes(file.size)}</p>)}</section>}
-      <p>{entry.id} · {entry.type}</p></details>
+      <p>{entry.type === 'video' ? 'Video' : 'Photo'} ID {entry.id}</p></details>
     {window.__homeGallery?.user && !entry.inTrash && entry.type === 'image' &&
       entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
       <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: entry.id})}`)}>Use as my picture</a>}

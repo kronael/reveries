@@ -268,8 +268,13 @@ func TestSuggestionsCountVisibleEntries(t *testing.T) {
 		t.Fatalf("suggestions = %+v", body)
 	}
 	searchResponse(t, gallery, "/api/suggest.json?text=DAY&limit=1", &body)
-	if len(body.Tags) != 0 || len(body.Directories) != 1 || body.Directories[0].Path != "trip/day" || len(body.Places) != 0 {
+	if len(body.Tags) != 0 || len(body.Directories) != 1 || body.Directories[0].Path != "trip/day" || len(body.Places) != 0 ||
+		len(body.Years) != 0 || body.Videos.Count != 0 {
 		t.Fatalf("prefix suggestions = %+v", body)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?text=2025", &body)
+	if len(body.Years) != 1 || body.Years[0].Year != 2025 {
+		t.Fatalf("year suggestions = %+v", body.Years)
 	}
 	searchResponse(t, gallery, "/api/suggest.json?q=year:2025", &body)
 	if len(body.Tags) != 2 || body.Tags[0].Count != 1 || body.Videos.Count != 0 || body.Years[0].Year != 2025 {

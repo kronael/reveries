@@ -3,7 +3,7 @@ package server
 import "github.com/kronael/reveries/go/internal/common"
 
 // DatabaseNotLoadedMessage is sent while the database is still being read.
-const DatabaseNotLoadedMessage = "Database file is not loaded yet."
+const DatabaseNotLoadedMessage = "The gallery is starting. Try again in a minute."
 
 // DatabaseResponseBody builds the body a database request answers with.
 //

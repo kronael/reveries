@@ -161,7 +161,7 @@ describe('a search as stories', () => {
         categories: [{key: 'stories', title: 'Stories', count: 2, query: ''}]})
       if (params.get('browse') !== 'stories') return HttpResponse.json(suggested)
       return HttpResponse.json({offset: 0, total: 0, sections: [], note: 'No photos found.',
-        ...params.get('q') === 'dog' && {search: 'dog', notice: 'Description search is unavailable.'}})
+        ...params.get('q') === 'dog' && {search: 'dog', notice: 'Search cannot see what is in the photos right now.'}})
     }))
   }
 
@@ -169,8 +169,8 @@ describe('a search as stories', () => {
     library()
     renderGallery(path)
     await screen.findByRole('button', {name: 'Play slideshow'})
-    await menuAction('Stories')
-    await screen.findByText('Description search is unavailable.')
+    await menuAction('Show as stories')
+    await screen.findByText('Search cannot see what is in the photos right now.')
     expect(url()).toBe('/browse/stories?q=dog')
     screen.getByText('No photos found.')
     await userEvent.click(screen.getByRole('button', {name: 'dog ×'}))
@@ -184,7 +184,7 @@ describe('a search as stories', () => {
     await screen.findByRole('button', {name: 'Play slideshow'})
     const actions = screen.queryByRole('button', {name: 'Actions'})
     if (actions) await userEvent.click(actions)
-    expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Show as stories'})).toBeNull()
   })
 
   it('shows the search of a story and drops it on the same photo', async () => {
@@ -311,8 +311,8 @@ describe('stories in view', () => {
     months(1)
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([], 0, 0))))
     renderGallery('/photos?q=nothing')
-    await screen.findByText(/No photos/)
+    await screen.findByText(/no photos/i)
     await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-    expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Show as stories'})).toBeNull()
   })
 })

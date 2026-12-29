@@ -39,7 +39,7 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
     {open && <><div className="menu-backdrop" onClick={dismiss} />
     <div className="menu-actions" role="group" aria-label={label}>
       {editable && tagWrites.length > 0 &&
-        <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>}
+        <button onClick={() => openPanel('tag')}>Unsaved tags ({tagWrites.length})</button>}
       {settings ? <>{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
         {user && !shareSession && <button onClick={() => go('/browse/users')}>Users</button>}
         {user?.admin && !shareSession && <a href={toAbsoluteUrl('admin/')}>Admin</a>}
@@ -49,13 +49,13 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         <label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <label><input type="checkbox" checked={toolLabels}
-          onChange={event => setToolLabels(event.target.checked)} /> Tool labels</label>
+          onChange={event => setToolLabels(event.target.checked)} /> Names under buttons</label>
         <button className="help-button" onClick={() => openPanel('help')}>Shortcuts</button>
         {!shareSession && <button onClick={() => go('/plugin-status')}>Plugins</button>}
         <a href={toAbsoluteUrl('about')}>About</a>
-        <details><summary>Debug</summary>
+        <details><summary>Advanced</summary>
           <label><input type="checkbox" checked={showAnnotations}
-            onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>
+            onChange={event => setShowAnnotations(event.target.checked)} /> Show found faces and objects</label>
         </details></> : <>
         {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
@@ -64,14 +64,14 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}
         {route.query && !page.story && page.total > 0 && ['', 'search', 'photos'].includes(route.name) &&
           !page.inTrash &&
-          <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
+          <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Show as stories</button>}
         {merged && <button onClick={() => void changePersonMerge({undo: merged}).then(back)
           .catch(reason => setFailed(reason.message))}>Undo merge</button>}
         {merged && failed && <p role="alert">{failed}</p>}
         <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)
-        }}>{route.name === 'map' ? 'View photos' : 'Open map'}</button>
+        }}>{route.name === 'map' ? 'Show photos' : 'Show on map'}</button>
       </>}
     </div></>}
   </div>

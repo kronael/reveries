@@ -1,9 +1,9 @@
-{{define "title"}}A shared photo{{end}}
+{{define "title"}}A shared {{if .Video}}video{{else}}photo{{end}}{{end}}
 {{define "head"}}<meta name="robots" content="noindex">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Reveries">
-<meta property="og:title" content="A shared photo">
+<meta property="og:title" content="{{template "title" .}}">
 {{if .Date}}<meta property="og:description" content="{{.Date}}">
 {{end}}<meta property="og:url" content="{{.URL}}">
 <meta property="og:image" content="{{.URL}}/photo">

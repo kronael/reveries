@@ -5,9 +5,9 @@
   <p>You are signed in as <strong>{{.Name}}</strong>. This invite adds:</p>
   <ul>
     {{with .Photos}}<li>{{.}}</li>{{end}}
-    {{if .Admin}}<li>admin rights: manage users and invites</li>{{end}}
+    {{if .Admin}}<li>admin rights: you manage users and invites</li>{{end}}
   </ul>
-  <p>You keep everything you have now.</p>
+  <p>You keep the photos you see now.</p>
   <form method="post" action="{{.AssetBase}}auth/invite">
     <input type="hidden" name="invite" value="{{.Invite}}">
     <button class="primary">Add to my account</button>

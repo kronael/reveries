@@ -7,7 +7,7 @@ import { worker } from './test/server'
 import { AppContextProvider } from './AppContext'
 import { AppRoutes } from './AppRoutes'
 import { item, searchPage, suggested } from './test/fixtures'
-import { findTile, renderGallery, menuAction, tile } from './test/gallery'
+import { check, findTile, renderGallery, menuAction, tile } from './test/gallery'
 import type { TagEvent } from './api/models'
 
 function seed() {
@@ -24,9 +24,9 @@ function zipForm() {
 describe('gallery routes', () => {
   it('shows what a search could not do', async () => {
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(
-      {...searchPage(), title: 'Results for “sea”', notice: 'Description search is unavailable.'})))
+      {...searchPage(), title: 'Results for “sea”', notice: 'Search cannot see what is in the photos right now.'})))
     renderGallery('/search/sea')
-    expect(await screen.findByText('Description search is unavailable.')).toBeTruthy()
+    expect(await screen.findByText('Search cannot see what is in the photos right now.')).toBeTruthy()
   })
 
   it('shows the earlier search in its input again after Back', async () => {
@@ -240,7 +240,7 @@ describe('gallery routes', () => {
       await waitFor(() => expect(renamed).toBe(true))
       await delay(200)
       expect(tile('one')).not.toBeNull()
-      expect(screen.queryByText('This person was sorted anew.')).toBeNull()
+      expect(screen.queryByText('The gallery sorted the faces again. Look for this person in People.')).toBeNull()
       if (leaves) await act(() => router.navigate('/photos?q=year%3A2024'))
       answer()
       if (leaves) {
@@ -299,7 +299,7 @@ describe('gallery routes', () => {
       http.post('*/api/events', () => HttpResponse.error()))
     renderGallery('/photos?q=face%3Aabc.0')
     await userEvent.click(await screen.findByRole('button', {name: 'Name this person'}))
-    expect((await screen.findByRole('alert')).textContent).toBe('The name was not saved. No connection. Try again.')
+    expect((await screen.findByRole('alert')).textContent).toBe('The name was not saved. No connection to the gallery. Try again.')
     expect(screen.getByRole('button', {name: 'Name this person'})).toBeTruthy()
   })
 
@@ -424,7 +424,7 @@ describe('gallery routes', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByText(/selected$/)).toBeNull()
     await menuAction('Select photos')
-    expect(await screen.findByText('0 selected')).toBeTruthy()
+    expect(await screen.findByText('Choose photos')).toBeTruthy()
   })
 
   it('uses suggestion query strings verbatim and keeps tiles in viewing mode', async () => {
@@ -451,7 +451,7 @@ describe('gallery routes', () => {
     }))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select all loaded'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Select all'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' beach , alps , coast')
     await waitFor(() => expect(events).toHaveLength(3))
@@ -488,7 +488,7 @@ describe('gallery routes', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe(`/search/${encodeURIComponent('tag:"@babi/Zahrada"')}`))
     await userEvent.click(await screen.findByRole('button', {name: 'Select photos'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Select all loaded'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Select all'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.fill(await screen.findByRole('combobox', {name: 'Add tag'}), 'Paris January 2023')
     await userEvent.keyboard('{Enter}')
@@ -533,7 +533,7 @@ describe('gallery routes', () => {
     )
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     const input = screen.getByRole('combobox', {name: 'Add tag'})
     const add = screen.getByRole<HTMLButtonElement>('button', {name: 'Add'})
@@ -568,10 +568,10 @@ describe('gallery routes', () => {
     )
     const {unmount} = renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     const checkbox = screen.getByRole('checkbox', {name: 'Add to my tags'})
-    expect(screen.getByText('Other gallery users can browse these tags in Settings → Users.')).toBeTruthy()
+    expect(screen.getByText('These tags carry your name. Others find them in Settings, under Users.')).toBeTruthy()
     expect((checkbox as HTMLInputElement).checked).toBe(false)
     await userEvent.click(checkbox)
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' summer ')
@@ -597,7 +597,7 @@ describe('gallery routes', () => {
     unmount()
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     const remembered = screen.getByRole('checkbox', {name: 'Add to my tags'})
     expect((remembered as HTMLInputElement).checked).toBe(true)
@@ -619,7 +619,7 @@ describe('gallery routes', () => {
     }))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     expect(screen.queryByRole('checkbox', {name: 'Add to my tags'})).toBeNull()
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'summer')
@@ -633,11 +633,11 @@ describe('gallery routes', () => {
     seed()
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select two'}))
+    await userEvent.click(check('two')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     expect(screen.getByText('No tags on this photo yet.')).toBeTruthy()
     expect(screen.getByRole('button', {name: 'Done'}).className).toBe('primary')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     expect(await screen.findByRole('heading', {name: 'Current tags'})).toBeTruthy()
     expect(screen.queryByText(/^No tags on/)).toBeNull()
   })
@@ -647,16 +647,16 @@ describe('gallery routes', () => {
     const events: TagEvent[] = []
     worker.use(http.post('*/api/events', async ({request}) => {
       events.push(await request.json() as TagEvent)
-      return events.length === 1 ? new HttpResponse('disk full', {status: 500}) : new HttpResponse(null, {status: 204})
+      return events.length === 1 ? HttpResponse.json({error: {message: 'disk full'}}, {status: 500}) : new HttpResponse(null, {status: 204})
     }))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'beach')
     await userEvent.keyboard('{Enter}')
     expect((await screen.findByRole('alert')).textContent).toContain('disk full')
-    await userEvent.click(screen.getByRole('button', {name: 'Select two'}))
+    await userEvent.click(check('two')!)
     await userEvent.click(screen.getByRole('button', {name: 'Retry adding beach to 1 photo'}))
     await waitFor(() => expect(events).toHaveLength(2))
     expect(events[1]).toEqual(events[0])
@@ -672,20 +672,20 @@ describe('gallery routes', () => {
       events.push(await request.json() as TagEvent)
       if (events.length === 1) {
         await delayed
-        return new HttpResponse('storage unavailable', {status: 503})
+        return HttpResponse.json({error: {message: 'storage unavailable'}}, {status: 503})
       }
       return new HttpResponse(null, {status: 204})
     }))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(events).toHaveLength(1))
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     finish!()
-    await menuAction('Tag changes (1)')
+    await menuAction('Unsaved tags (1)')
     await userEvent.click(await screen.findByRole('button', {name: /^Retry adding holiday to/}))
     await waitFor(() => expect(events).toHaveLength(2))
     expect(events[1]).toEqual(events[0])
@@ -698,11 +698,11 @@ describe('gallery routes', () => {
     const events: TagEvent[] = []
     worker.use(http.post('*/api/events', async ({request}) => {
       events.push(await request.json() as TagEvent)
-      return events.length === 1 ? new HttpResponse('storage unavailable', {status: 503}) : new HttpResponse(null, {status: 204})
+      return events.length === 1 ? HttpResponse.json({error: {message: 'storage unavailable'}}, {status: 503}) : new HttpResponse(null, {status: 204})
     }))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
     await userEvent.keyboard('{Enter}')
@@ -710,7 +710,7 @@ describe('gallery routes', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
-    await userEvent.click(await screen.findByRole('button', {name: 'Tag changes (1)'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Unsaved tags (1)'}))
     await userEvent.click(await screen.findByRole('button', {name: /^Retry adding holiday to/}))
     await waitFor(() => expect(events).toHaveLength(2))
     expect(events[1]).toEqual(events[0])
@@ -727,7 +727,7 @@ describe('gallery routes', () => {
     }))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
     await userEvent.keyboard('{Enter}')
@@ -750,13 +750,13 @@ describe('gallery routes', () => {
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([item({id: 'photo-1'})]))))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     act(reload)
-    await screen.findByRole('button', {name: 'Select photo-1'})
+    await findTile('photo-1')
     await userEvent.keyboard('{Shift>}')
-    await userEvent.click(screen.getByRole('button', {name: 'Select photo-1'}))
+    await userEvent.click(check('photo-1')!)
     await userEvent.keyboard('{/Shift}')
-    expect(screen.getByRole('button', {name: 'Select photo-1'}).getAttribute('aria-pressed')).toBe('true')
+    expect(check('photo-1')!.getAttribute('aria-pressed')).toBe('true')
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     expect(screen.queryByText(/selected$/)).toBeNull()
   })
@@ -815,7 +815,7 @@ describe('gallery routes', () => {
     window.__homeGallery!.shareSession = true
     renderGallery('/photos?q=')
     expect(await findTile('one')).toBeTruthy()
-    expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
+    expect(check('one')).toBeNull()
   })
 
   /** A list with downloadable originals sends its query and the password it shows, including share sessions. */
@@ -893,7 +893,7 @@ describe('gallery routes', () => {
     const one = await findTile('one')
     one.focus()
     await userEvent.keyboard('{Enter}')
-    expect(screen.getByRole('button', {name: 'Select one'}).getAttribute('aria-pressed')).toBe('true')
+    expect(check('one')!.getAttribute('aria-pressed')).toBe('true')
   })
 
   it.each([['/', ''], ['/search/beach', 'beach'], ['/photos?q=tag%3Asummer', 'tag:summer'],
@@ -933,7 +933,7 @@ describe('gallery routes', () => {
     await userEvent.click(await screen.findByRole('button', {name: 'Play slideshow'}))
     expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
     expect(screen.getByLabelText('Current URL').textContent).toBe('/play?q=tag%3Asummer')
-    await waitFor(() => expect(screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt).toMatch(/ two$/))
+    await waitFor(() => expect(screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.dataset.id).toBe('two'))
     expect(document.querySelector('.page-title')?.textContent).toBe('Tag summer')
   })
 
@@ -975,10 +975,10 @@ describe('empty list actions', () => {
     window.__homeGallery = {searchQuery: 'tag:unknown', searchPage: searchPage([])}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
     renderGallery('/photos?q=tag%3Aunknown')
-    await screen.findByText('No photos match tag:unknown.')
+    await screen.findByText('There are no photos here.')
     await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
     expect(screen.queryByRole('button', {name: 'Select photos'})).toBeNull()
-    expect(screen.getAllByRole('button', {name: 'Clear search'}).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', {name: 'Back to Home'})).toBeTruthy()
   })
 })
 
@@ -986,10 +986,10 @@ describe('long tags', () => {
   it('wraps a long failed tag inside the phone tag panel', async () => {
     await page.viewport(390, 844)
     seed()
-    worker.use(http.post('*/api/events', () => new HttpResponse('disk full', {status: 500})))
+    worker.use(http.post('*/api/events', () => HttpResponse.json({error: {message: 'disk full'}}, {status: 500})))
     renderGallery('/photos?q=')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(check('one')!)
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     const tag = 'Grandparentsandgrandchildrentogether'.repeat(3)
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), tag)

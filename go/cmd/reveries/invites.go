@@ -37,7 +37,7 @@ func secretName(name string) (string, error) {
 }
 
 var (
-	errInviteUnavailable = errors.New("this invite link is not valid")
+	errInviteUnavailable = errors.New("this invite no longer works, ask the person who sent it for a new one")
 	errInviteLinked      = errors.New("this account is already linked")
 )
 
@@ -249,7 +249,7 @@ func (gallery *Gallery) inviteEmail(invite inviteConfig) string {
 	if gallery.passkeys != nil {
 		labels = append([]string{"a passkey"}, labels...)
 	}
-	subject, greeting := "Join Reveries", "You are invited to Reveries, a private photo and video gallery."
+	subject, greeting := "Join Reveries", "You are invited to Reveries, a private family photo and video gallery."
 	if invite.User != "" {
 		subject, greeting = "Sign in to Reveries", "This link opens your Reveries account on a new device. It works once."
 	}

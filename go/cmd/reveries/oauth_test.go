@@ -303,7 +303,7 @@ func TestTheSignInPageAndTheChallengeOfferOnlyConfiguredProviders(t *testing.T) 
 	if !strings.Contains(page, "<title>Join Reveries</title>") {
 		t.Errorf("a link preview does not name the invite: %.600s", page)
 	}
-	if !strings.Contains(page, `href="/reveries/auth/sign-in?return=%2Freveries%2Fjoin%2Ftok">I have an account. Sign in and add this invite</a>`) {
+	if !strings.Contains(page, `href="/reveries/auth/sign-in?return=%2Freveries%2Fjoin%2Ftok">I have an account already</a>`) {
 		t.Errorf("the join page has no way in for a person with an account: %.600s", page)
 	}
 	if !strings.Contains(page, "Sign in with Google") ||
@@ -496,8 +496,8 @@ func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
 				"Accept": "text/html", "Cookie": stateCookie + "=" + state,
 			}}.serve(rig.routes)
 			if page.Code != http.StatusBadRequest ||
-				!strings.Contains(page.Body.String(), "<h1>This invite link is not valid</h1>") ||
-				!strings.Contains(page.Body.String(), "Ask your gallery admin for a new invite link.") ||
+				!strings.Contains(page.Body.String(), "<h1>This invite no longer works</h1>") ||
+				!strings.Contains(page.Body.String(), "Ask the person who sent it for a new one.") ||
 				!strings.Contains(page.Body.String(), `href="/reveries/">Back to gallery</a>`) ||
 				cookieNamed(page, sessionCookie) != nil {
 				t.Errorf("invalid invite: status %d, want 400 with a recovery message and no session", page.Code)
@@ -787,7 +787,7 @@ func TestAdminAndAccountShowLinkedProviders(t *testing.T) {
 	}
 
 	account := getPage(rig.routes, "/auth/", "bob:bobpw")
-	if !strings.Contains(account, "Facebook: linked") || !strings.Contains(account, "Google: not linked") {
+	if !strings.Contains(account, "Facebook sign-in: on") || !strings.Contains(account, "Google sign-in: off") {
 		t.Errorf("the account page shows no linked state: %.800s", account)
 	}
 

@@ -260,8 +260,8 @@ gives zero.
 Suggestions count the visible matching entries. `text` narrows tags, folders and
 places by case-insensitive prefix. Folders also match their last segment.
 For `@user/`, `person/` and `journey/` tags it also tries the part after the
-first slash. Covers use the smallest preview of the newest match. Year
-suggestions omit covers.
+first slash. Years and the word videos follow the typed text too. Covers use the
+smallest preview of the newest match. Year suggestions omit covers.
 Ordinary lists default to 12 rows and accept `limit` from 1 to 1,000. Years come newest first.
 Recent tags are the last ten distinct added tags with a target the user sees. A
 name the query language cannot express fails the suggestions, while the entry
@@ -486,7 +486,7 @@ their spelling but must be unique ignoring case because tag queries ignore case.
 Each name in `follows` must match the same pattern. A provider ID belongs to one user.
 
 The server reads `{SHA256-salted}`, `{SHA}`, `{PLAIN}` and plain text passwords.
-It writes `{SHA256-salted}`. Admin shows "No sign-in" if a user has no
+It writes `{SHA256-salted}`. Admin shows "Cannot sign in" if a user has no
 password, linked provider, passkey or share link.
 
 [Admin](go/cmd/reveries/admin.go) serves HTML forms without script. Non-admins
@@ -496,7 +496,7 @@ get 403. `GET /admin/` lists users. `GET /admin/create-user` and
 An empty password keeps the existing one. Use `POST /admin/users/{name}/delete`
 to delete or `POST /admin/users/{name}/unlink/{provider}` to unlink.
 `GET /admin/access` compares photo counts by source, directory and tag
-for each user and `anonymous`, up to 200 rows per group.
+for each user and a guest without an account, up to 200 rows per group.
 
 The server limits admin forms to 64 KiB and processes one save at a time.
 
@@ -554,7 +554,7 @@ An empty `share` is omitted from YAML. The album query stays live, so photos
 added to its folder or tag join the link. Revocation cannot remove downloaded files.
 
 [`GET /auth/share/<token>`](go/cmd/reveries/session.go) needs no credentials.
-An unknown token returns 404, "This share link is not valid", without a cookie.
+An unknown token returns 404, "This link no longer works", without a cookie.
 A valid token has no expiry. It opens a read-only session unless the visitor
 already has an unfiltered member session. The response redirects with 303 to
 `photos?q=<URL-encoded filter>` under the public base.
@@ -1063,7 +1063,7 @@ A search narrows the rows and photos without changing story boundaries or
 titles. People and Trips can derive a name from photos outside the viewer's filter.
 
 1. Sort by [ascending date](go/internal/query/order_by.go). A gap over 4 hours
-   starts an episode, as in [Same moment](packages/webapp/src/list/moments.ts).
+   starts an episode, as in [Select whole event](packages/webapp/src/list/moments.ts).
 2. Keep the episode together. Use a trip tag (`journey/<kind>/<name>`, any case)
    on more than half the photos. Otherwise use an event folder with that majority.
    A folder qualifies if its name contains a letter and its visible photos span

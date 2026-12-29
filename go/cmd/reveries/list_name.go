@@ -92,6 +92,9 @@ func termLabel(term *query.Node) string {
 	}
 	switch term.Key {
 	case "path":
+		if value == trashFolder {
+			return trashFolder
+		}
 		if name := stories.FolderName(value); name != value {
 			return name
 		}

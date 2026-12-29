@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { http, HttpResponse } from 'msw'
 import { sameMoment } from '../list/moments'
-import { findTile, menuAction, renderGallery } from '../test/gallery'
+import { check, findTile, menuAction, renderGallery } from '../test/gallery'
 import { imageEntry, item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 
@@ -48,8 +48,8 @@ describe('moving a selection', () => {
     renderGallery('/photos?q=')
     await findTile('noon')
     await menuAction('Select photos')
-    await userEvent.click(screen.getByRole('button', {name: 'Select noon'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Same moment'}))
+    await userEvent.click(check('noon')!)
+    await userEvent.click(screen.getByRole('button', {name: 'Select whole event'}))
     expect(status()).toBe('2 selected')
     return moves
   }
@@ -67,7 +67,7 @@ describe('moving a selection', () => {
     await waitFor(() => expect(status()).toBe('2 photos moved to 2026-05-18'))
     expect(moves).toEqual(['folder=2026-05-18&id=noon&id=morning'])
     expect(screen.queryByRole('complementary')).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: 'Select late'}))
+    await userEvent.click(check('late')!)
     expect(status()).toBe('1 selected')
   })
 

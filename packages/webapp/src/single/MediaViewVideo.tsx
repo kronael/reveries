@@ -11,7 +11,7 @@ interface Props {
 
 export function MediaViewVideo({media, dispatch}: Props) {
   const [playing, setPlaying] = useState(false)
-  const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
   const ref = useRef<HTMLVideoElement>(null)
   const start = useRef<{x: number, y: number} | null>(null)
   const {height, width} = useBodyDimensions()
@@ -19,18 +19,17 @@ export function MediaViewVideo({media, dispatch}: Props) {
   const preview = media.previews.find((value: string) => value.includes('video-preview'))
   const url = preview ? toAbsoluteUrl(`files/${preview}`) : ''
   async function play() {
-    setError('')
-    try { await ref.current!.play() }
-    catch (reason) { setError((reason as Error).message) }
+    setFailed(false)
+    try { await ref.current!.play() } catch { setFailed(true) }
   }
   return <div className="video-media">
     <video ref={ref} controls playsInline
-      aria-label={media.files?.[0]?.filename || 'Media video'}
+      aria-label={media.files?.[0]?.filename || 'Video'}
       poster={getHigherPreviewUrl(media.previews, previewSize) || undefined}
       onPlay={() => { setPlaying(true); dispatch({type: 'play'}) }}
       onPause={() => { setPlaying(false); dispatch({type: 'pause'}) }}>
       <source src={url} type={`video/${preview?.split('.').at(-1) || 'mp4'}`} />
-      Watch video file from <a href={url}>here</a>
+      <a href={url}>Open the video</a>
     </video>
     {!playing && <div className="video-gesture" onPointerDown={event => {
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -44,6 +43,6 @@ export function MediaViewVideo({media, dispatch}: Props) {
         dispatch({type: dx < 0 ? 'next' : 'prev'})
       else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) void play()
     }} />}
-    {error && <p role="alert">{error} <button onClick={() => void play()}>Retry play</button></p>}
+    {failed && <p role="alert">The video does not play. <button onClick={() => void play()}>Retry</button></p>}
   </div>
 }

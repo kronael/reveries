@@ -44,20 +44,20 @@ export function List() {
     event.type !== 'wheel' && (event.target as Element).closest('.quick-scroll') || setHeld(null)
   return <main className="stream" onWheel={touched} onTouchStart={touched} onPointerDown={touched}>
     {error && <div className="stream-error" role="alert">{error}
-      <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
+      <button onClick={() => void reset(page.offset)}>Retry</button></div>}
     {loading && !seeking && <p role="status" className="loading">Loading photos…</p>}
     {trash && !!user?.trashDays && <p className="search-notice">
       Photos you move to Trash are deleted after {user.trashDays} days.</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
-      <p>{trash ? 'Trash is empty.' : gone ? 'This person was sorted anew.' : route.query ? route.home ? 'No photos found.' : `No photos match ${route.query}.` : 'No photos yet.'}</p>
+      <p>{trash ? 'Trash is empty.' : gone ? 'The gallery sorted the faces again. Look for this person in People.' : route.query ? route.home ? 'No photos found.' : 'There are no photos here.' : 'No photos yet.'}</p>
       {!trash && !(route.home && panel === 'search') && <button className="primary" onClick={() => {
         if (gone) go('/browse/people')
         else if (!route.query) void reset()
         else if (route.home) openPanel('search')
         else { openPanel(null); home() }
       }}>
-        {gone ? 'Back to People' : !route.query ? 'Refresh' : route.home ? 'Edit search' : 'Clear search'}</button>}
+        {gone ? 'Back to People' : !route.query ? 'Refresh' : route.home ? 'Edit search' : 'Back to Home'}</button>}
     </div>}
     <FluentList jump={jump} paused={dragging} rows={rows}
       onOpen={members => setOpenStacks(new Set([...openStacks, ...members.map(item => item.id)]))}

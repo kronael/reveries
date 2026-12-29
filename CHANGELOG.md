@@ -23,7 +23,7 @@ To move an existing gallery to this version, follow the
 - Configure `places` to tag photos within a radius. Trips uses `Home` as
   its starting point when you define that place.
 - Admins can move originals together with RAW, XMP and live-photo files.
-  Same moment extends selection across gaps of up to four hours.
+  Select whole event extends selection across gaps of up to four hours.
 - Trash keeps photos under their deletion day and original folder at the
   top of the source. Only admins see them. The server deletes them after
   that day ends, 180 days from the move.
@@ -61,6 +61,9 @@ To move an existing gallery to this version, follow the
 - A folder with a date at the start of its name reads as a name:
   `20240518_our-trip` is shown as "Our trip, 18 May 2024". Search finds it by
   its words too. The folder on the disk stays as it is.
+- Texts are simpler. Errors say what to do next, Links in Admin names each photo
+  by its folder and file, and people show by name. Tool labels is now Names under
+  buttons, Debug is Advanced and Same moment is Select whole event.
 - `path:trips` finds the folder with everything in it, also as a filter of a
   user or an invite. `not path:private` shuts out its folders too. **Check your
   users and invites:** a filter `path = trips` now also shows the folders in it.

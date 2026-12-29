@@ -12,9 +12,9 @@ func TestSearchPageExplainsWhatItCouldNotDo(t *testing.T) {
 		status int
 		body   string
 	}{
-		"q=sunset":                    {200, `"notice":"Description search is unavailable.`},
+		"q=sunset":                    {200, `"notice":"Search cannot see what is in the photos right now.`},
 		"q=a%2Cb":                     {200, `"title":"Results for “a,b”"`},
-		"q=or":                        {200, `"notice":"Description search is unavailable.`},
+		"q=or":                        {200, `"notice":"Search cannot see what is in the photos right now.`},
 		"q=https%3A%2F%2Fexample.com": {400, "Search does not understand “https:”."},
 		"q=tag%3A%28":                 {400, "Search could not read this: unexpected"},
 	} {

@@ -53,7 +53,7 @@ test.describe('the admin page', () => {
         expect((await label.boundingBox()).height).toBeGreaterThanOrEqual(44)
       }
     }
-    const region = page.getByRole('region', { name: 'Visible photos per user.' })
+    const region = page.getByRole('region', { name: 'How many photos each user sees. A guest has no account.' })
     await region.focus()
     await expect(region).toBeFocused()
     await expect(region.getByRole('table')).toBeVisible()

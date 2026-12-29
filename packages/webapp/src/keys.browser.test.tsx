@@ -9,7 +9,7 @@ import { worker } from './test/server'
 
 const url = () => screen.getByLabelText('Current URL').textContent
 const press = (key: string) => act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true})) })
-const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
+const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.dataset.id
 const listed = () => Array.from(screen.getByRole('complementary', {name: 'Shortcuts panel'})
   .querySelectorAll('dd')).map(node => node.textContent)
 const blur = () => (document.activeElement as HTMLElement | null)?.blur()
@@ -33,9 +33,9 @@ const labels = {
   home: [...common, 'Search', 'Move between pictures'],
   list: ['Close, then back', ...common.slice(1), 'Move between pictures'],
   viewer: ['Close, then back to the photo, then back', 'Show or hide shortcuts', 'Play slideshow',
-    'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift', 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',
-    'First photo', 'Last photo', 'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls'],
-  play: ['Close, then leave the slideshow', 'Show or hide shortcuts', 'Pause or play', 'Previous', 'Next'],
+    'Previous photo. Ctrl goes 10 back, Ctrl+Shift 100', 'Next photo. Ctrl goes 10 on, Ctrl+Shift 100',
+    'First photo', 'Last photo', 'Details', 'Similar photos', 'Show on map', 'Show in all photos', 'Show or hide the buttons'],
+  play: ['Close, then leave the slideshow', 'Show or hide shortcuts', 'Pause or play', 'Previous photo', 'Next photo'],
 }
 
 describe('keys', () => {
@@ -154,7 +154,7 @@ describe('keys', () => {
     blur()
     await userEvent.keyboard('?')
     await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo, then back',
-      'Show or hide shortcuts', 'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls']))
+      'Show or hide shortcuts', 'Details', 'Similar photos', 'Show on map', 'Show in all photos', 'Show or hide the buttons']))
   })
 
   it('lists no Play slideshow on Plugins', async () => {

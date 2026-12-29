@@ -6,7 +6,5 @@ export function SiteFooter() {
     <a href={toAbsoluteUrl('about')}>About</a>
     <a href={toAbsoluteUrl('privacy')}>Privacy</a>
     <a href={toAbsoluteUrl('terms')}>Terms</a>
-    <a href="https://github.com/kronael">Author</a>
-    <a href="https://github.com/kronael/reveries">GitHub</a>
   </footer>
 }

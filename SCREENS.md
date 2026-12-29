@@ -18,7 +18,8 @@ from the bottom as sheets. Home in that bar is current on Home, its categories
 and every group, Photos only on all photos.
 
 Each category (`/browse/:category`) has a strip above horizontal rows of
-cards. Each card shows a cover, name and count. A failed row offers Retry
+cards. Each card shows a cover, name and count. A year has its
+count on the card All of that year. A failed row offers Retry
 and leaves the others usable. Empty groups stay out of sight.
 
 - Years, Albums, Trips and Places open [groups of photos](FLOWS.md#browse).
@@ -49,14 +50,14 @@ the page says so. Nothing opens until you choose.
 
 Similar (`/similar/:id`) starts with the photo's album or day. Each row
 below starts at a match and continues through that album or day, best
-match first. Open all shows the group. List shows all matches together.
+match first. Open all shows the group. Show as list shows all matches together.
 
 ### Search, lists and map
 
 Only Home and its results (`/search/:term`) have a search field. Focus it
 for suggestions. Search and Clear search sit beside the field. Results
-start in best match order. A notice explains when description search is
-unavailable. No photos found offers Edit search.
+start in best match order. A notice explains when search cannot see what is in
+the photos. No photos found offers Edit search.
 
 Photos (`/photos?q=`) fills the width with a grid. Its bar shows the server's
 title, such as “2024 · Tag summer” or “11 February 2024”, and the count. Sort by
@@ -84,17 +85,17 @@ End move it.
 
 A numbered badge opens a burst of similar shots in place. A long name takes
 two lines of a phone's bar at most. Depending on access, the bar offers Play
-and Actions. Look there for Select photos, Download as ZIP, Open map and, on a
-filtered list outside Trash, Stories. Map (`/map`) shows photo markers and a status message above
-the attribution links. Actions offers View photos.
+and Actions. Look there for Select photos, Download as ZIP, Show on map and, on a
+filtered list outside Trash, Show as stories. Map (`/map`) shows photo markers and a status message above
+the attribution links. Actions offers Show photos.
 
 ### Settings and shortcuts
 
 Settings offers Account, Users, Admin, Plugins (`/plugin-status`) and About
-as available. Tag changes shows pending writes. Animations and Tool labels
-start on. Turn Tool labels off for icons alone. The gallery remembers both.
+as available. Unsaved tags shows pending writes. Animations and Names under
+buttons start on. Turn Names under buttons off for icons alone. The gallery remembers both.
 
-Debug starts collapsed. Show annotations defaults off, even with an older
+Advanced starts collapsed. Show found faces and objects defaults off, even with an older
 preference. Turning it off immediately hides boxes and raw model data and
 saves that choice. Ordinary names, trip labels and Text in the photo stay
 visible. See [visual design](DESIGN.md) for motion and device limits.
@@ -125,8 +126,8 @@ positions and the draft of the tab. Back from
 a direct viewer or slideshow link opens its list, from a slideshow of all
 photos, Home. Back from a directly opened group opens its category: People for
 a person, Albums for a folder or tag, Trips, Places, Stories, and Home for a
-date or Trash. A person link whose face was sorted anew says so and offers Back
-to People. The Back button and Escape do the same.
+date or Trash. A person link whose face is in another group now says so and
+offers Back to People. The Back button and Escape do the same.
 
 ### Slideshow
 
@@ -182,11 +183,11 @@ the comment count when there are comments. Swipe down to close a panel,
 return to the photo and then go back, one step at a time.
 
 Description and comments come first. Below them look for date, location,
-video duration and tags. Date and tag links open matching photos. Coordinates
-offer Show on map. Show in all photos appears for a query. Trip and person
+video duration and tags. Date and tag links open matching photos. A photo with a
+position offers Show on map. Show in all photos appears for a query. Trip and person
 names omit `journey/trip/` and `person/`. Personal tags read “name · user”.
 
-Expand Technical details for dimensions, known exposure values, files and
+Expand Technical details for dimensions, the position, known exposure values, files and
 finally the ID and type. ISO, aperture and focal length must be positive.
 Unknown shutter values stay hidden.
 
@@ -200,7 +201,8 @@ Trash. Edit tags, Download and another move to Trash are unavailable.
 Select photos, a tile's check circle, Shift-click or a long press starts a
 selection. Shift-click selects a range. Browsing alone selects nothing.
 The bar highlights Done and wraps on phones. It shows the count and offers
-Select all loaded or Clear selection, Same moment and permitted actions.
+Select all, or how many of a longer list are loaded so far, Clear selection,
+Select whole event and permitted actions.
 
 Edit tags replaces the bar with a count, up to eight thumbnails, Add tag,
 Current tags and Recent tags. Fractions show partial matches. Signed-in
@@ -208,7 +210,7 @@ users can choose Add to my tags. Add, Enter and comma save distinct names
 immediately. Done exits. Success names the tag and number of photos.
 
 Home and Back clear selection. Not saved yet keeps pending and failed edits
-in Edit tags or Tag changes until reload. Retry resends the same change to
+in Edit tags or Unsaved tags until reload. Retry resends the same change to
 the same photos. Move and Download each show the target count. Close Move
 returns to the selection.
 
@@ -224,7 +226,8 @@ The server renders these [pages](go/internal/server/pages). See [account and sha
   back without a name field. A signed-in member sees Add to your account with
   what the invite adds, and can choose I am somebody else. An unrecognised provider account gets the
   provider and account ID, advice to ask for an invite and Back to sign in.
-- Account (`/auth/`) shows the username, profile and linked providers.
+- Account (`/auth/`) shows the name, the username and whether each way to
+  sign in is on.
   Where passkeys are on, Add a passkey is there too.
   Users in the users file can edit their profile and password. Sessions
   offer Sign out. Admins get Admin.
@@ -232,8 +235,9 @@ The server renders these [pages](go/internal/server/pages). See [account and sha
   (`/admin/users/:name`) adds linked accounts, access and password forms,
   sign-in and album links and deletion.
 - Invites (`/admin/invites`) lists name, status, uses, access and expiry.
-  `/admin/invites/:name` shows the link, summary and revocation.
-- Links (`/admin/links`) lists name, status, creator and expiry.
+  `/admin/invites/:name` shows the link and summary, and stops the link.
+- Links (`/admin/links`) lists each photo by folder and file with the name of its
+  link, status, creator and expiry.
   `/admin/links/:name` adds the address and Open the photo in the gallery.
 - Access (`/admin/access`) compares visibility in Who sees what. Focus
   the labelled region to scroll sideways. Row names wrap and stay in view.

@@ -264,13 +264,13 @@ func (gallery *Gallery) refuseInvite(writer http.ResponseWriter, linked bool) {
 	setInviteHeaders(writer)
 	data := pages.DeniedData{
 		AssetBase: gallery.publicBase(),
-		Title:     "This invite link is not valid",
-		Hint:      "Ask your gallery admin for a new invite link. If you joined already, go back to the gallery and sign in.",
+		Title:     "This invite no longer works",
+		Hint:      "Ask the person who sent it for a new one. If you joined already, go to the gallery and sign in.",
 		Back:      gallery.publicBase(),
 	}
 	if linked {
-		data.Title = "This account is already linked"
-		data.Hint = "Use the regular sign-in page to open your account."
+		data.Title = "You can sign in with this account already"
+		data.Hint = "You do not need the link. Go to the gallery and sign in."
 		data.Back = gallery.publicBase() + "auth/sign-in"
 	}
 	if err := pages.Denied(writer, http.StatusBadRequest, data); err != nil {

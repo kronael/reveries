@@ -47,7 +47,7 @@ export function PersonMerge({merge, merges, choosable}: PersonMergeProps) {
   if (!canMerge) return null
   return <div className="person-merge">
     {selected ? <>
-      <span role="status">{selected.length ? `${selected.length} of 2` : 'Choose two people'}</span>
+      <span role="status">{selected.length ? `${selected.length} of 2` : 'Choose two cards of one person'}</span>
       <button className="primary" disabled={selected.length !== 2 || savingMerge}
         onClick={() => saveMerge({left: selected[0].key, right: selected[1].key})}>
         Merge

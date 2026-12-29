@@ -247,11 +247,11 @@ func (gallery *Gallery) handleShareSignIn(writer http.ResponseWriter, request *h
 		gallery.usersMutex.Unlock()
 		err := pages.Denied(writer, http.StatusNotFound, pages.DeniedData{
 			AssetBase: gallery.publicBase(),
-			Title:     "This share link is not valid",
-			Hint:      "It may have been removed. Ask the person who sent it for a new link.",
+			Title:     "This link no longer works",
+			Hint:      "Ask the person who sent it for a new link.",
 		})
 		if err != nil {
-			writeError(writer, http.StatusNotFound, "This share link is not valid")
+			writeError(writer, http.StatusNotFound, "This link no longer works.")
 		}
 		return
 	}

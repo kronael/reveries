@@ -55,7 +55,7 @@ func (gallery *Gallery) browseStories(request *http.Request,
 			rows = append(rows, row)
 		}
 		if len(rows) == 0 {
-			page.Note = "There is no other story to go on to."
+			page.Note = "This was the last story."
 			if search != "" {
 				page.Note = "No more matching stories."
 			}

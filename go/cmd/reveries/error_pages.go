@@ -66,7 +66,7 @@ func (gallery *Gallery) errorPage(status int) pages.DeniedData {
 	switch {
 	case status == http.StatusServiceUnavailable && gallery.notLoaded():
 		return pages.DeniedData{
-			Title: "Importing photos…", Hint: "The gallery is building its catalog. Reload in a minute.",
+			Title: "The gallery is starting", Hint: "It is reading the photos. Reload this page in a minute.",
 		}
 	case status == http.StatusNotFound:
 		return pages.DeniedData{

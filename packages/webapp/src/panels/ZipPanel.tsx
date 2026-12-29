@@ -20,7 +20,7 @@ export function ZipPanel() {
     } catch { setMessage('Could not copy. Select the password above and copy it.') }
   }
   return <form className="share" method="post" action="api/zip">
-    <p>{selectMode ? plural(selected.size, 'photo') : countLabel(page)} in one ZIP. This password opens it:</p>
+    <p>{selectMode ? plural(selected.size, 'photo') : countLabel(page)} in one ZIP file. This password opens it:</p>
     <input className="password" name="password" aria-label="Password" readOnly value={password}
       onFocus={event => event.target.select()} />
     <button type="button" onClick={() => void copy()}>Copy password</button>
@@ -28,7 +28,7 @@ export function ZipPanel() {
       : <input type="hidden" name="q" value={route.query} />}
     <button className="primary" disabled={selectMode && !selected.size}>Download</button>
     {message && <p role="status">{message}</p>}
-    <small>Keep the password: the gallery does not store it. If you lose it, download again with a new one.
-      If Windows cannot open the ZIP, use the free program 7-Zip.</small>
+    <small>Keep the password. The gallery does not store it. If you lose it, download the photos again.
+      If Windows cannot open the file, use the free program 7-Zip.</small>
   </form>
 }

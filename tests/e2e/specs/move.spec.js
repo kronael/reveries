@@ -32,7 +32,7 @@ test('an admin files a moment and trashes a photo', async ({ browser }) => {
   await button('Actions').tap()
   await button('Select photos').tap()
   await photos.nth(1).tap()
-  await button('Same moment').tap()
+  await button('Select whole event').tap()
   await expect(status('3 selected')).toBeVisible()
   await button('Move').tap()
   const panel = page.getByRole('complementary', { name: 'Move panel' })

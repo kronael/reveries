@@ -110,7 +110,7 @@ func TestSimilarLanesExplainAPhotoWithoutAFingerprint(t *testing.T) {
 	gallery := discoverGallery(t)
 	page := discoverPage(t, gallery, "/api/suggest.json?browse=similar:"+discoverID(8), "")
 	if got := discoverKeys(page); !slices.Equal(got, []string{"24 December 2021=8"}) ||
-		page.Note != "This photo has not been analysed yet, so similar photos cannot be found." {
+		page.Note != "The gallery has not compared this photo yet. Similar photos appear here later." {
 		t.Fatalf("lanes = %v %q", got, page.Note)
 	}
 }

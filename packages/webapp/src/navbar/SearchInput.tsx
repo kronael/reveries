@@ -37,7 +37,7 @@ export function SearchInput() {
     void personalTagQuery(text).then(found => { if (mine === lookup.current) submit(found || plainWords(text)) })
   }}>
     <input ref={ref} aria-label="Search photos, tags, places" value={text}
-      placeholder="Search" onFocus={() => { if (panel !== 'search') openPanel('search', true) }}
+      placeholder="Try beach or 2024" onFocus={() => { if (panel !== 'search') openPanel('search', true) }}
       onChange={event => setText(event.target.value)} />
     <button type="submit">Search</button>
     <button type="button" aria-label="Clear search"

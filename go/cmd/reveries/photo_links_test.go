@@ -201,8 +201,8 @@ func TestAdminStopsAnyPhotoLink(t *testing.T) {
 	name := createPhotoLink(t, server, photoLinksAlice,
 		url.Values{"photo": {aliceEntry}, "name": {"mine"}, "days": {"7"}})
 	if _, page := photoLinkCall(t, server, http.MethodGet, "/admin/links/"+name, photoLinksBob, nil); !strings.Contains(page, server.URL+"/s/"+name) ||
-		!strings.Contains(page, "<dd>alice</dd>") {
-		t.Fatalf("the admin page does not describe the link: %.600s", page)
+		!strings.Contains(page, "<h1>a.jpg</h1>") || !strings.Contains(page, "<dd>alice</dd>") {
+		t.Fatalf("the admin page does not describe the link: %s", page[strings.Index(page, "<h1>"):][:200])
 	}
 	if status, _ := photoLinkCall(t, server, http.MethodPost, "/admin/links/"+name+"/stop", photoLinksAlice, url.Values{}); status != http.StatusForbidden {
 		t.Errorf("a member stops a link through Admin: %d", status)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { plural, tagName } from '../utils/format'
+import { formatDay, plural, tagName } from '../utils/format'
 import { useSuggestions } from './useSuggestions'
 import { createUuid } from './useTagWrites'
 
@@ -39,8 +39,8 @@ export function TagPanel() {
 
   return <>
     <p>{route.viewer ? 'This photo' : `${plural(targets.length, 'photo')} selected`}</p>
-    <div className="tag-targets" aria-label="Tag targets">{targets.slice(0, 8).map(item =>
-      <img key={item.id} src={getHigherPreviewUrl(item.previews, 80) || undefined} alt={item.date} />)}</div>
+    <div className="tag-targets" aria-label="Photos to tag">{targets.slice(0, 8).map(item =>
+      <img key={item.id} src={getHigherPreviewUrl(item.previews, 80) || undefined} alt={formatDay(item.date)} />)}</div>
     <form className="tag-input" onSubmit={event => { event.preventDefault(); commitText(text) }}>
       <input aria-label="Add tag" placeholder="Add tag" autoFocus={!phone} value={text} disabled={!targets.length}
         list="tag-suggestions" onChange={event => {
@@ -53,7 +53,7 @@ export function TagPanel() {
     </form>
     {user && <><label className="personal-tags"><input type="checkbox" checked={personalTags}
       onChange={event => setPersonalTags(event.target.checked)} /> Add to my tags</label>
-    <small>Other gallery users can browse these tags in Settings → Users.</small></>}
+    <small>These tags carry your name. Others find them in Settings, under Users.</small></>}
     {savedHere && <p role="status">{tagName(saved.actions[0].value)} {saved.actions[0].action === 'addTag'
       ? 'added to' : 'removed from'} {plural(saved.targetIds.length, 'photo')}.</p>}
     {!!chips.length && <section><h3>Not saved yet</h3><div className="chips">{chips.map(chip => {
@@ -70,7 +70,7 @@ export function TagPanel() {
       <p>No tags on {targets.length === 1 ? 'this photo' : 'these photos'} yet.</p>}
     {!!names.size && <section><h3>Current tags</h3><div className="chips">{[...names].map(name => {
       const count = targets.filter(item => item.tags?.includes(name)).length
-      return <span key={name}>{tagName(name)} {count < targets.length && `${count}/${targets.length}`}
+      return <span key={name}>{tagName(name)} {count < targets.length && `${count} of ${targets.length}`}
         <button aria-label={`Remove tag ${tagName(name)}`} onClick={() => commit(name, true)}>×</button>
       </span>
     })}</div></section>}

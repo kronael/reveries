@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 type mergeSummary struct {
@@ -302,7 +303,7 @@ func (gallery *Gallery) handlePersonMerge(w http.ResponseWriter, r *http.Request
 	defer gallery.refreshMutex.Unlock()
 	g := gallery.snapshot()
 	if g == nil {
-		writeError(w, 503, "Database is loading")
+		writeError(w, 503, server.DatabaseNotLoadedMessage)
 		return
 	}
 	if !gallery.isProjectedFrom(versionOf(gallery.EventsFile)) {
@@ -321,7 +322,7 @@ func (gallery *Gallery) handlePersonMerge(w http.ResponseWriter, r *http.Request
 	e := events.Event{ID: rand.Text(), User: user.Username}
 	if undo := r.PostForm.Get("undo"); undo != "" {
 		if !slices.ContainsFunc(view.history, func(m mergeSummary) bool { return m.ID == undo }) {
-			writeError(w, 404, "Merge not found")
+			writeError(w, 404, "This merge is undone already. Reload the page.")
 			return
 		}
 		e.Type = "undoPersonMerge"
@@ -331,13 +332,13 @@ func (gallery *Gallery) handlePersonMerge(w http.ResponseWriter, r *http.Request
 		ids := map[string]bool{}
 		left, right := r.PostForm.Get("left"), r.PostForm.Get("right")
 		if left == right || left == "" || right == "" {
-			writeError(w, 400, "Choose two different people")
+			writeError(w, 400, "Choose two different people.")
 			return
 		}
 		for _, key := range []string{left, right} {
 			card := view.cards[key]
 			if card == nil {
-				writeError(w, 404, "Person not found")
+				writeError(w, 404, "One of the two people is no longer here. Reload the page.")
 				return
 			}
 			maps.Copy(ids, card.members)
@@ -346,11 +347,11 @@ func (gallery *Gallery) handlePersonMerge(w http.ResponseWriter, r *http.Request
 		e.TargetIDs = slices.Sorted(maps.Keys(ids))
 	}
 	if err := events.AppendOne(gallery.EventsFile, e); err != nil {
-		writeError(w, 500, "Could not save person merge")
+		writeError(w, 500, "The merge was not saved. Try again.")
 		return
 	}
 	if err := gallery.reloadEventsLocked(); err != nil {
-		writeError(w, 500, "Could not reload person merge")
+		writeError(w, 500, "The merge was saved but does not show yet. Reload the page.")
 		return
 	}
 	gallery.publishGeneration()

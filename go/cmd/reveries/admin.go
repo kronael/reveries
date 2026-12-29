@@ -141,7 +141,7 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, username)
 		if adding && index >= 0 {
-			return nil, fmt.Errorf("%s already exists: change them on their own page", username)
+			return nil, fmt.Errorf("there is a user %s already. Change them on their own page", username)
 		}
 		if index < 0 {
 			users = append(users, userConfig{Username: username})

@@ -223,7 +223,7 @@ test('a member sees a search as stories and drops the search on a photo', async 
 
   await page.goto('photos?q=tag%3Adog')
   await page.getByRole('button', { name: 'Actions', exact: true }).tap()
-  await page.getByRole('button', { name: 'Stories', exact: true }).tap()
+  await page.getByRole('button', { name: 'Show as stories', exact: true }).tap()
   await expect(rows(page).getByRole('heading')).toHaveText(['May 2026', 'June 2026'])
   for (const month of ['June 2026', 'May 2026']) await expect(row(page, month)).toContainText('1 item')
   await picture(page, 'June 2026', 'june-2').tap()

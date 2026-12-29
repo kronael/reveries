@@ -9,7 +9,7 @@ import { renderGallery } from '../test/gallery'
 import { worker } from '../test/server'
 import { watchOverlays } from '../test/webgl'
 
-const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
+const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.dataset.id
 
 function play(items: Item[], total = items.length) {
   window.__homeGallery = {searchQuery: 'tag:summer',
