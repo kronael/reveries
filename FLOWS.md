@@ -9,8 +9,8 @@ a card. People is one grid of faces over all years. Back in the bar, or
 Escape, returns to the card you came from. Use All photos or the phone's Photos
 tab to skip the groups.
 
-Years puts All of that year beside its folders and tags. A folder excludes
-child folders. Places uses the city at the photo's GPS position. Trips
+Years puts All of that year beside its folders and tags. A folder includes
+its child folders. Places uses the city at the photo's GPS position. Trips
 uses journey tags, including ones the gallery derives. A city or trip card
 in a year opens just that year's photos. Counts include videos. A photo
 in two groups counts once in the category total.

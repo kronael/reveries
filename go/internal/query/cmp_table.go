@@ -69,7 +69,7 @@ var compareRules = map[string]compareRule{
 	"type":        {ops: equalOps, accepts: isEntryType, test: matchExactText},
 	"index":       matchFiles(func(file map[string]any) string { return fileText(file, "index") }),
 	"file":        matchFiles(func(file map[string]any) string { return fileText(file, "filename") }),
-	"path":        matchFiles(func(file map[string]any) string { return Dirname(fileText(file, "filename")) }),
+	"path":        {ops: textOps, test: matchPath},
 	"filename":    matchFiles(func(file map[string]any) string { return Basename(fileText(file, "filename")) }),
 	"ext":         {ops: textOps, test: matchExtension},
 	"filesize":    {ops: numericOps, accepts: parses(ParseBytes), test: matchFileSize},
@@ -166,6 +166,18 @@ func matchFiles(read func(file map[string]any) string) compareRule {
 			return lower.text(read(file))
 		})
 	}}
+}
+
+// matchPath takes a photo below a folder as one of that folder.
+func matchPath(key, op, value string, lower lowerCache) entryTest {
+	folder := strings.TrimSuffix(value, "/")
+	return matchFiles(func(file map[string]any) string {
+		path := Dirname(fileText(file, "filename"))
+		if op != "~" && strings.HasPrefix(path, folder+"/") {
+			return folder
+		}
+		return path
+	}).test(key, op, folder, lower)
 }
 
 func matchExtension(_, op, value string, lower lowerCache) entryTest {

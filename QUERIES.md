@@ -73,7 +73,8 @@ value even when the parser accepts the expression. For example, only
 | `street` | Alias for `road` | Same as `road` |
 | `index` | Source index name. Equality is case-sensitive. Contains is case-insensitive | `=`, `!=`, `~` |
 | `file` | Full source filename. Equality is case-sensitive. Contains is case-insensitive | `=`, `!=`, `~` |
-| `path`, `filename` | Directory or base name from each source file. Equality is case-sensitive | `=`, `!=`, `~` |
+| `path` | Folder of a source file, with all its folders: `path:trips` also finds `trips/day1`. Equality is case-sensitive | `=`, `!=`, `~` |
+| `filename` | Base name of a source file. Equality is case-sensitive | `=`, `!=`, `~` |
 | `ext` | Source extension without the dot. Comparisons are case-insensitive | `=`, `!=`, `~` |
 | `filesize` | Size of any source file in bytes. Units `K`, `M`, `G`, and `T` use powers of 1024. A trailing `B` is optional | `=`, `!=`, `<`, `<=`, `>`, `>=` |
 | `date` | Date prefix in `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` form. Equality compares against the entry's full `YYYY-MM-DD` value | `=`, `!=`, `<`, `<=`, `>`, `>=` |
@@ -102,7 +103,7 @@ Use `date = 2024-06-15` for one day. Use `year:2024` or `month:6` for a date par
 Use `not location:value` to exclude a location because `location != value` can match when any component differs.
 The native [keys and aliases](go/internal/query/keys.go), [comparison
 table](go/internal/query/cmp_table.go), and [filters](go/internal/query/filters.go)
-define these rules. A directory query matches the exact path, not its children.
+define these rules. `path` takes a folder with everything in it.
 
 ## Lists and ranges
 

@@ -439,7 +439,7 @@ func TestBrowseGroupsKeepCompleteQueriesCaseAndStillCovers(t *testing.T) {
 	}
 }
 
-func TestBrowseFolderTitlesKeepFullPathsAndExactMembership(t *testing.T) {
+func TestAFolderHoldsWhatIsInItsFolders(t *testing.T) {
 	const tagOnlyID = "dddddddddddddddddddddddddddddddddddddddd"
 	gallery := stateTestGallery(t, []json.RawMessage{
 		json.RawMessage(`{"id":"` + searchFirstID + `","date":"2024-06-01","files":[{"filename":"trips/beach/a.jpg"}],"tags":["beach"]}`),
@@ -453,8 +453,12 @@ func TestBrowseFolderTitlesKeepFullPathsAndExactMembership(t *testing.T) {
 				key, kind, title, query string
 				ids                     []string
 			}{
+				{"folder:trips", "folder", "trips",
+					`(year:2024) (path:"trips")`, []string{searchFirstID, searchThirdID}},
+				{"folder:family", "folder", "family",
+					`(year:2024) (path:"family")`, []string{searchSecondID}},
 				{"folder:trips/beach", "folder", "trips/beach",
-					`(year:2024) (path:"trips/beach")`, []string{searchFirstID}},
+					`(year:2024) (path:"trips/beach")`, []string{searchFirstID, searchThirdID}},
 				{"folder:family/beach", "folder", "family/beach",
 					`(year:2024) (path:"family/beach")`, []string{searchSecondID}},
 				{"folder:trips/beach/day2", "folder", "trips/beach/day2",

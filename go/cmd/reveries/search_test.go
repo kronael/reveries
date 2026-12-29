@@ -246,7 +246,7 @@ func TestNewSearchRoutesRequireAuthentication(t *testing.T) {
 	}
 }
 
-func TestSuggestionsCountVisibleEntriesAndExactDirectories(t *testing.T) {
+func TestSuggestionsCountVisibleEntries(t *testing.T) {
 	gallery := searchTestGallery(t)
 	filterSearchGallery(t, gallery, "tag:visible")
 	var body suggestions
@@ -254,7 +254,7 @@ func TestSuggestionsCountVisibleEntriesAndExactDirectories(t *testing.T) {
 	if len(body.Tags) != 2 || body.Tags[0].Name != "beach" || body.Tags[0].Count != 2 || body.Tags[0].Cover != "a-image-preview-128.jpg" {
 		t.Fatalf("tags = %+v", body.Tags)
 	}
-	if len(body.Directories) != 2 || body.Directories[0].Path != "trip" || body.Directories[0].Count != 1 {
+	if len(body.Directories) != 2 || body.Directories[0].Path != "trip" || body.Directories[0].Count != 2 {
 		t.Fatalf("directories = %+v", body.Directories)
 	}
 	for _, directory := range body.Directories {
@@ -332,7 +332,7 @@ func TestSuggestionQueriesPreservePunctuation(t *testing.T) {
 	}
 }
 
-func TestDirectorySuggestionQueriesPreserveCaseAndExactMembership(t *testing.T) {
+func TestDirectorySuggestionQueriesPreserveCase(t *testing.T) {
 	gallery := stateTestGallery(t, []json.RawMessage{
 		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","files":[{"filename":"Vacation/Sunset.JPG"}]}`),
 		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","files":[{"filename":"vacation/Sunset.JPG"}]}`),
@@ -340,32 +340,28 @@ func TestDirectorySuggestionQueriesPreserveCaseAndExactMembership(t *testing.T) 
 	})
 	var body suggestions
 	searchResponse(t, gallery, "/api/suggest.json", &body)
-	expected := map[string]string{"Vacation": searchFirstID, "vacation": searchSecondID, "Vacation/day": searchThirdID}
+	expected := map[string][]string{
+		"Vacation": {searchFirstID, searchThirdID}, "vacation": {searchSecondID}, "Vacation/day": {searchThirdID}}
 	if len(body.Directories) != len(expected) {
 		t.Fatalf("directories = %+v", body.Directories)
 	}
 	for _, directory := range body.Directories {
 		var page searchPage
 		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(directory.Query), &page)
-		if directory.Count != 1 || page.Total != 1 ||
-			page.Items[0].ID != expected[directory.Path] || len(page.Items[0].Tags) != 0 {
+		ids := []string{}
+		for _, item := range page.Items {
+			ids = append(ids, item.ID)
+		}
+		slices.Sort(ids)
+		if directory.Count != len(ids) || !slices.Equal(ids, expected[directory.Path]) {
 			t.Fatalf("directory %+v returned %+v", directory, page)
 		}
 	}
+	// A folder that is shut out takes its folders along.
 	filterSearchGallery(t, gallery, "not path:Vacation")
 	searchResponse(t, gallery, "/api/suggest.json", &body)
-	if len(body.Directories) != 2 {
+	if len(body.Directories) != 1 || body.Directories[0].Path != "vacation" || body.Directories[0].Count != 1 {
 		t.Fatalf("filtered directories = %+v", body.Directories)
-	}
-	for _, directory := range body.Directories {
-		if directory.Path == "Vacation" {
-			t.Fatalf("hidden directory = %+v", directory)
-		}
-		var page searchPage
-		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(directory.Query), &page)
-		if page.Total != 1 || page.Items[0].ID != expected[directory.Path] {
-			t.Fatalf("filtered page = %+v", page)
-		}
 	}
 	var hidden searchPage
 	searchResponse(t, gallery, "/api/search.json?q=path:Vacation", &hidden)

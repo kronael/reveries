@@ -81,8 +81,7 @@ func newGeneration(
 		seen := map[string]bool{}
 		for index, filename := range entryFiles(entry) {
 			generation.bySource[sourceKey(index, filename)] = entry
-			path := query.Dirname(filename)
-			if path != "" && !seen[path] {
+			for path := query.Dirname(filename); path != "" && !seen[path]; path = query.Dirname(path) {
 				metadata.directories = append(metadata.directories,
 					prepareSuggestion(directories, path, "path:"))
 				seen[path] = true

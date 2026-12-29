@@ -58,6 +58,8 @@ To move an existing gallery to this version, follow the
 
 ### Changed
 
+- `path:trips` finds the folder with everything in it, also as a filter of a
+  user or an invite. `not path:private` shuts out its folders too.
 - The disks can sleep. With no signed-in person for 10 minutes the gallery does
   not read the photos or the data: it no longer walks the folders every second
   or looks at its two data files ten times a second. See
