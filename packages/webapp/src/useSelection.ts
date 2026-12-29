@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { request } from './api/api'
 import type { Page } from './api/models'
 
 export function useSelection(
@@ -11,6 +12,8 @@ export function useSelection(
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)
   const [moved, setMoved] = useState('')
+  const [moving, setMoving] = useState(false)
+  const [moveError, setMoveError] = useState('')
   const anchor = useRef('')
 
   useEffect(() => {
@@ -21,6 +24,8 @@ export function useSelection(
       return next.size === previous.size ? previous : next
     })
   }, [items, loading])
+
+  useEffect(() => { setMoveError('') }, [selected])
 
   function clearSelection() {
     setSelected(new Set())
@@ -33,6 +38,7 @@ export function useSelection(
     closeSelectionPanels()
     setSelectMode(true)
     setMoved('')
+    setMoveError('')
   }
 
   function toggle(id: string, range = false) {
@@ -53,11 +59,21 @@ export function useSelection(
     anchor.current = id
   }
 
-  function finishMove(message: string) {
-    setMoved(message)
-    setSelected(new Set())
-    closeMovePanel()
+  async function moveSelected(target: [string, string], message: string) {
+    setMoving(true)
+    setMoveError('')
+    try {
+      await request('api/move', {method: 'POST',
+        body: new URLSearchParams([target, ...[...selected].map(id => ['id', id])])})
+      setMoved(message)
+      setSelected(new Set())
+      closeMovePanel()
+    } catch (reason) {
+      setMoveError((reason as Error).message)
+    } finally {
+      setMoving(false)
+    }
   }
 
-  return {selected, setSelected, selectMode, startSelection, clearSelection, toggle, moved, finishMove}
+  return {selected, setSelected, selectMode, startSelection, clearSelection, toggle, moved, moving, moveError, setMoveError, moveSelected}
 }

@@ -66,6 +66,7 @@ small { font-size: 14px; }
 }
 .selection-actions { min-width: 0; flex: 1; padding-inline: 12px; }
 .selection-actions, .selection-actions > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.selection-actions [role="alert"] { flex-basis: 100%; margin: 0; }
 .gallery-bar .selection-actions > :first-child > :last-child { color: var(--accent); font-weight: 600; }
 .menu { position: relative; flex-shrink: 0; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
@@ -372,7 +373,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   position: sticky; top: 0; z-index: 1;
 }
 @media (max-width: 767px) {
-  .page-title:not(.viewer-caption, .search-results-bar *) { white-space: normal; overflow-wrap: anywhere; }
+  .page-title:not(.viewer-caption) { white-space: normal; overflow-wrap: anywhere; }
   .title-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .group-rail { gap: 12px; }
   .group-card { width: 82%; flex-basis: 82%; }

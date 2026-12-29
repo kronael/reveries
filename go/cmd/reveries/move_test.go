@@ -597,3 +597,124 @@ func TestAPhotoInALinkedFolderIsServedButNotMoved(t *testing.T) {
 		}
 	}
 }
+
+func TestPutBackReturnsPhotosAndSidecarsToOriginalFolders(t *testing.T) {
+	dir := t.TempDir()
+	until := "Trash/until 2027-06-27"
+	writeFiles(t, dir, map[string]string{
+		trashMarker:                          trashNote,
+		until + "/20240518_our-trip/a.jpg":   "photo-a",
+		until + "/20240518_our-trip/a.jpg.xmp": "xmp-a",
+		until + "/20240518_our-trip/a.mov":   "clip-a",
+		until + "/2024/nested/b.jpg":         "photo-b",
+		until + "/top.jpg":                   "photo-t",
+		until + "/top.jpg.xmp":               "xmp-t",
+		until + "/stay/c.jpg":                "photo-c",
+	})
+	if err := restoreFiles(dir, []string{
+		until + "/20240518_our-trip/a.jpg",
+		until + "/2024/nested/b.jpg",
+		until + "/top.jpg",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tree := readTree(t, dir)
+	for _, want := range []string{
+		"20240518_our-trip/a.jpg=photo-a",
+		"20240518_our-trip/a.jpg.xmp=xmp-a",
+		"20240518_our-trip/a.mov=clip-a",
+		"2024/nested/b.jpg=photo-b",
+		"top.jpg=photo-t",
+		"top.jpg.xmp=xmp-t",
+		until + "/stay/c.jpg=photo-c",
+	} {
+		if !strings.Contains(tree, want) {
+			t.Errorf("tree lacks %q:\n%s", want, tree)
+		}
+	}
+	for _, gone := range []string{until + "/20240518_our-trip/a.jpg=", until + "/top.jpg="} {
+		if strings.Contains(tree, gone) {
+			t.Errorf("tree still has %q:\n%s", gone, tree)
+		}
+	}
+}
+
+func TestARefusedPutBackChangesNothing(t *testing.T) {
+	until := "Trash/until 2027-06-27"
+	for _, test := range []struct {
+		name   string
+		photos []string
+		want   string
+	}{
+		{"name taken in folder", []string{until + "/20240518_our-trip/ok.jpg", until + "/20240518_our-trip/taken.jpg"}, "would have the same name"},
+		{"name taken at top", []string{until + "/20240518_our-trip/ok.jpg", until + "/top.jpg"}, "would have the same name in the top folder"},
+		{"folder is a file", []string{until + "/20240518_our-trip/ok.jpg", until + "/blocked/a.jpg"}, "is not a folder"},
+		{"no until folder", []string{until + "/20240518_our-trip/ok.jpg", "Trash/stray.jpg"}, "has no original folder"},
+		{"non-date folder in Trash", []string{until + "/20240518_our-trip/ok.jpg", "Trash/manual/a.jpg"}, "has no original folder"},
+		{"outside Trash", []string{"20240518_our-trip/taken.jpg"}, "has no original folder"},
+		{"two dates same target", []string{until + "/20240518_our-trip/ok.jpg", "Trash/until 2027-06-28/20240518_our-trip/ok.jpg"}, "would have the same name"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{
+				trashMarker:                                  trashNote,
+				until + "/20240518_our-trip/ok.jpg":          "photo-ok",
+				until + "/20240518_our-trip/taken.jpg":       "photo-tk",
+				until + "/top.jpg":                           "photo-tp",
+				until + "/blocked/a.jpg":                     "photo-bl",
+				"Trash/until 2027-06-28/20240518_our-trip/ok.jpg": "photo-o2",
+				"Trash/stray.jpg":                            "stray",
+				"Trash/manual/a.jpg":                         "manual",
+				"20240518_our-trip/taken.jpg":                "existing",
+				"top.jpg":                                    "top-ex",
+				"blocked":                                    "a-file",
+			})
+			before := readTree(t, dir)
+			err := restoreFiles(dir, test.photos)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("error = %v, want %q", err, test.want)
+			}
+			if after := readTree(t, dir); after != before {
+				t.Errorf("tree changed on refusal:\n%s\nwant\n%s", after, before)
+			}
+		})
+	}
+}
+
+func TestPutBackEndpointChecksAdminAndReturnsPhoto(t *testing.T) {
+	server := newFilingServer(t)
+	id := entryID(server.gallery.snapshot().bySource[sourceKey("photos", "Camera/IMG_1.jpg")])
+	if status, body := server.move(filingAdmin, trashFolder, id); status != http.StatusNoContent {
+		t.Fatalf("trash = %d %s", status, body)
+	}
+	server.waitForTotal(filingAdmin, trashQuery, 1)
+	server.waitForTotal(filingMember, "", 1)
+
+	postRestore := func(login string, form url.Values) (int, string) {
+		t.Helper()
+		return server.call(login, http.MethodPost, "/api/move", form.Encode())
+	}
+	if status, _ := postRestore(filingMember, url.Values{"restore": {"1"}, "id": {id}}); status != http.StatusForbidden {
+		t.Errorf("member put back = %d, want 403", status)
+	}
+	if status, _ := postRestore(filingAdmin, url.Values{"restore": {"1"}, "folder": {"other"}, "id": {id}}); status != http.StatusBadRequest {
+		t.Errorf("restore + folder = %d, want 400", status)
+	}
+	conflict := filepath.Join(server.dir, "Camera/IMG_1.jpg")
+	writeFiles(t, server.dir, map[string]string{"Camera/IMG_1.jpg": "conflict"})
+	status, body := postRestore(filingAdmin, url.Values{"restore": {"1"}, "id": {id}})
+	if status != http.StatusConflict || !strings.Contains(body, "Use Move") {
+		t.Errorf("conflicting put back = %d %s, want 409 mentioning Use Move", status, body)
+	}
+	if err := os.Remove(conflict); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := postRestore(filingAdmin, url.Values{"restore": {"1"}, "id": {id}}); status != http.StatusNoContent {
+		t.Fatalf("put back = %d %s", status, body)
+	}
+	server.waitForTotal(filingAdmin, trashQuery, 0)
+	server.waitForTotal(filingMember, "", 2)
+	if tree := readTree(t, server.dir); !strings.Contains(tree, "Camera/IMG_1.jpg=") || !strings.Contains(tree, "Camera/IMG_1.jpg.xmp=") {
+		t.Errorf("tree after put back = %s", tree)
+	}
+}

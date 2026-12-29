@@ -49,18 +49,32 @@ func (gallery *Gallery) handleMove(writer http.ResponseWriter, request *http.Req
 		writeError(writer, http.StatusBadRequest, err.Error())
 		return
 	}
+	restoring := request.PostFormValue("restore") != ""
+	folder := strings.Trim(strings.TrimSpace(request.PostFormValue("folder")), "/")
+	if restoring && folder != "" {
+		writeError(writer, http.StatusBadRequest, "Choose either Put back or a folder, not both.")
+		return
+	}
 	source, photos, err := gallery.selectedFiles(request, request.PostForm["id"])
 	if err == nil {
-		folder := strings.Trim(strings.TrimSpace(request.PostFormValue("folder")), "/")
 		// A sidecar moves with its photo, so it is written first.
 		gallery.waitSidecars()
 		gallery.sourceMutex.Lock()
-		err = moveFiles(source.Dir, photos, folder)
+		if restoring {
+			err = restoreFiles(source.Dir, photos)
+		} else {
+			err = moveFiles(source.Dir, photos, folder)
+		}
 		gallery.sourceMutex.Unlock()
 	}
 	if err != nil {
-		gallery.errorf("Failed to move photos: %s", err)
-		writeError(writer, http.StatusConflict, sentence("Could not move: "+err.Error()))
+		if restoring {
+			gallery.errorf("Failed to put back photos: %s", err)
+			writeError(writer, http.StatusConflict, sentence("Could not put back: "+err.Error()+". Use Move to choose a folder"))
+		} else {
+			gallery.errorf("Failed to move photos: %s", err)
+			writeError(writer, http.StatusConflict, sentence("Could not move: "+err.Error()))
+		}
 		return
 	}
 	gallery.requestImport()
@@ -168,6 +182,53 @@ func moveFiles(dir string, photos []string, folder string) error {
 	return moveTogether(root, moves)
 }
 
+// restoreFolder returns the folder a trashed photo came from ("." for the top
+// of the source), or false when the photo has no Trash/until <date>/ prefix.
+func restoreFolder(photo string) (string, bool) {
+	rest, inTrash := strings.CutPrefix(photo, trashFolder+"/")
+	if !inTrash {
+		return "", false
+	}
+	dayFolder, tail, hasTail := strings.Cut(rest, "/")
+	if !hasTail {
+		return "", false
+	}
+	if _, isDay := trashDay(dayFolder); !isDay {
+		return "", false
+	}
+	return path.Dir(tail), true
+}
+
+func restoreFiles(dir string, photos []string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	// Only renames went through it.
+	defer root.Close() //nolint:errcheck
+	folders := map[string][]string{}
+	for _, photo := range photos {
+		if linked, _ := galleryindex.Folder(dir, photo); linked != dir {
+			return fmt.Errorf("%s is in a linked folder: move it by hand", photo)
+		}
+		to, ok := restoreFolder(photo)
+		if !ok {
+			return fmt.Errorf("%s has no original folder", photo)
+		}
+		if to != "." {
+			if err := checkFolder(root, to); err != nil {
+				return err
+			}
+		}
+		folders[to] = append(folders[to], photo)
+	}
+	moves, err := planMoves(root, folders)
+	if err != nil {
+		return err
+	}
+	return moveTogether(root, moves)
+}
+
 // planMoves checks every folder, so that a refusal changes nothing.
 func planMoves(root *os.Root, folders map[string][]string) ([]fileMove, error) {
 	moves := []fileMove{}
@@ -188,7 +249,10 @@ func planMoves(root *os.Root, folders map[string][]string) ([]fileMove, error) {
 
 func moveTogether(root *os.Root, moves []fileMove) error {
 	for index, move := range moves {
-		err := root.MkdirAll(path.Dir(move.to), 0o777)
+		var err error
+		if dir := path.Dir(move.to); dir != "." {
+			err = root.MkdirAll(dir, 0o777)
+		}
 		if err == nil {
 			err = moveFile(root, move.from, move.to)
 		}
@@ -280,7 +344,11 @@ func checkNames(root *os.Root, files []sourceFile, folder string) error {
 		first := (*group)[0].name
 		for _, file := range *group {
 			if path.Dir(file.name) != path.Dir(first) {
-				return fmt.Errorf("%s and %s would have the same name in %s", first, file.name, folder)
+				place := folder
+				if place == "." {
+					place = "the top folder"
+				}
+				return fmt.Errorf("%s and %s would have the same name in %s", first, file.name, place)
 			}
 		}
 	}

@@ -113,14 +113,32 @@ describe('moving a selection', () => {
     expect(screen.queryByRole('textbox', {name: 'Add a comment'})).toBeNull()
   })
 
-  it('offers Move out of Trash for a selection in Trash, not Edit tags, Download or Trash again', async () => {
-    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: {...searchPage([item({id: 'gone'})]), inTrash: true},
+  it('offers Put back first and Move out of Trash for a selection in Trash, not Edit tags, Download or Trash again', async () => {
+    const moves: string[] = []
+    worker.use(http.post('*/api/move', async ({request}) => {
+      moves.push(await request.text())
+      return moves.length === 1
+        ? HttpResponse.json({error: {message: 'Could not put back: gone.jpg exists. Use Move to choose a folder.'}}, {status: 409})
+        : new HttpResponse(null, {status: 204})
+    }))
+    window.__homeGallery = {searchQuery: 'path:"Trash"',
+      searchPage: {...searchPage([item({id: 'gone-1'}), item({id: 'gone-2'})]), inTrash: true},
       user: {username: 'ana', admin: true, move: true}, sources: [{indexName: 'Camera roll', downloadable: true}]}
     renderGallery('/photos?q=path%3A%22Trash%22')
     await menuAction('Select photos')
-    await userEvent.click(await findTile('gone'))
+    const actionButtons = [...document.querySelectorAll('.selection-actions > div:nth-child(2) button')].map(b => b.textContent)
+    expect(actionButtons.slice(0, 2)).toEqual(['Put back', 'Move'])
+    await userEvent.click(await findTile('gone-1'))
+    await userEvent.click(await findTile('gone-2'))
     for (const name of ['Edit tags', 'Download'])
       expect(screen.queryByRole('button', {name})).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Put back'}))
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not put back: gone.jpg exists. Use Move to choose a folder.')
+    expect(status()).toBe('2 selected')
+    await userEvent.click(screen.getByRole('button', {name: 'Put back'}))
+    await waitFor(() => expect(status()).toBe('2 photos put back'))
+    expect(moves).toEqual(['restore=1&id=gone-1&id=gone-2', 'restore=1&id=gone-1&id=gone-2'])
+    await userEvent.click(await findTile('gone-1'))
     await userEvent.click(screen.getByRole('button', {name: 'Move'}))
     const panel = within(await screen.findByRole('complementary', {name: 'Move panel'}))
     expect(panel.getByRole('button', {name: 'New folder'})).toBeTruthy()
@@ -134,6 +152,7 @@ describe('moving a selection', () => {
     renderGallery('/photos?q=path%3A%22Trash%22')
     await menuAction('Select photos')
     expect(screen.queryByText(/are deleted after/)).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Put back'})).toBeNull()
     await userEvent.click(await findTile('mine'))
     for (const name of ['Edit tags', 'Download'])
       expect(screen.getByRole('button', {name})).toBeTruthy()
@@ -147,7 +166,7 @@ describe('moving a selection', () => {
       user: {username: 'anna', admin: true, move: true, trashDays: 180}}
     renderGallery('/photos?q=path%3A%22Trash%22')
     expect(await screen.findByText('Trash is empty.')).toBeTruthy()
-    expect(screen.getByText('Photos here are deleted after 180 days. To keep one, select it and move it to a folder.')).toBeTruthy()
+    expect(screen.getByText('Photos here are deleted after 180 days. To keep one, select it and choose Put back or Move.')).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Clear search'})).toBeNull()
   })
 

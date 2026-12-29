@@ -9,7 +9,7 @@ import { formatMonth } from '../utils/format'
 import { isPersonQuery } from '../routes'
 
 export function List() {
-  const {page, loading, error, reset, route, openPanel, panel,
+  const {page, loading, error, reset, route, openPanel, panel, phone,
     selectMode, openStacks, setOpenStacks, go} = useAppContext()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visible, setVisible] = useState({first: 0, last: 0})
@@ -17,7 +17,6 @@ export function List() {
   const [{width, height}, setSize] = useState({width: 0, height: 0})
   const [held, setHeld] = useState<number | null>(null) // by the slider, until a hand moves the list
   const {jump, seek, dragging, seeking, missing} = useSeek({page, loading, error, reset})
-  const phone = window.innerWidth < 768
   const user = window.__homeGallery?.user
   const trash = !!page.inTrash
   const missingPerson = !route.search && isPersonQuery(route.query)
@@ -48,7 +47,7 @@ export function List() {
       <button onClick={() => void reset(page.offset)}>Retry</button></div>}
     {loading && !seeking && <p role="status" className="loading">Loading photos…</p>}
     {trash && !!user?.trashDays && <p className="search-notice">
-      Photos here are deleted after {user.trashDays} days. To keep one, select it and move it to a folder.</p>}
+      Photos here are deleted after {user.trashDays} days. To keep one, select it and choose Put back or Move.</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
       <p>{trash ? 'Trash is empty.' : missingPerson ? 'The gallery sorted the faces again. Look for this person in People.' : route.query ? route.search ? 'No photos found.' : 'There are no photos here.' : 'No photos yet.'}</p>
