@@ -391,7 +391,7 @@ func walk(
 ) ([]Entry, bool, []string, error) {
 	entries := []Entry{}
 	invalid := []string{}
-	err := filepath.WalkDir(base, func(filename string, item os.DirEntry, walkErr error) error {
+	err := Walk(base, func(filename string, item os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if folder, denied := DeniedFolder(base, filename, item, walkErr); denied {
 				entries = append(entries, knownBelow(known, folder)...)
@@ -426,10 +426,12 @@ func walk(
 			}
 			return nil
 		}
-		if item.Type()&fs.ModeSymlink != 0 {
-			if _, said := saidSkipped.LoadOrStore(filename, true); !said && options.Logf != nil {
-				options.Logf("Skipped the link %s: a source may be a link, but not what it holds", filename)
+		if previous, exists := known[relative]; exists && item.Type()&fs.ModeSymlink != 0 {
+			entries = append(append(entries, previous), knownBelow(known, relative)...)
+			if options.Logf != nil {
+				options.Logf("The linked folder %s is away or empty. Its photos stay in the gallery", filename)
 			}
+			return nil
 		}
 		info, err := item.Info()
 		if errors.Is(err, fs.ErrNotExist) {
@@ -473,6 +475,10 @@ func walk(
 			}
 		}
 		return nil
+	}, func(filename string) {
+		if _, said := saidSkipped.LoadOrStore(filename, true); !said && options.Logf != nil {
+			options.Logf("Skipped the link %s: only a source, or a folder directly in it, may be a link", filename)
+		}
 	})
 	if err != nil {
 		return nil, limit.exceeded, nil, fmt.Errorf("walk source %s: %w", base, err)

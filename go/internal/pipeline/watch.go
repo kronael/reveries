@@ -255,7 +255,7 @@ func (watcher *watcher) scanSource(source Source, seen *scanned) error {
 		return err
 	}
 	empty := true
-	err = filepath.WalkDir(root, func(filename string, entry fs.DirEntry, walkErr error) error {
+	err = galleryindex.Walk(root, func(filename string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if _, denied := galleryindex.DeniedFolder(root, filename, entry, walkErr); denied {
 				return nil
@@ -279,6 +279,10 @@ func (watcher *watcher) scanSource(source Source, seen *scanned) error {
 		if entry.IsDir() {
 			watcher.folders.Add(filename)
 		}
+		// The target of a link that is away gives no notice of its return.
+		if entry.Type()&fs.ModeSymlink != 0 {
+			watcher.folders.Fail()
+		}
 		info, err := entry.Info()
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
@@ -301,7 +305,7 @@ func (watcher *watcher) scanSource(source Source, seen *scanned) error {
 			}
 		}
 		return nil
-	})
+	}, func(string) {})
 	// A disk that is not mounted shows an empty folder and gives no notice of
 	// its return.
 	if empty {

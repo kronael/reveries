@@ -347,12 +347,13 @@ func metadataSidecar(
 	primaryFile metadataFile,
 	guarded bool,
 ) (string, bool, error) {
-	// The source may be a link or lie below one; the paths below are real ones.
-	root, err := filepath.EvalSymlinks(root)
+	folder, below := galleryindex.Folder(root, primaryFile.Filename)
+	// The folder may be a link or lie below one; the paths below are real ones.
+	root, err := filepath.EvalSymlinks(folder)
 	if err != nil {
 		return "", false, err
 	}
-	primary, err := containedExisting(root, primaryFile.Filename)
+	primary, err := containedExisting(root, below)
 	if err != nil {
 		return "", false, err
 	}
@@ -408,7 +409,8 @@ func metadataSidecar(
 	if !guarded {
 		return path, true, nil
 	}
-	indexed, checksum := indexedSidecar(entry.Files, primaryFile.Index, relative)
+	indexed, checksum := indexedSidecar(entry.Files, primaryFile.Index,
+		strings.TrimSuffix(primaryFile.Filename, below)+relative)
 	if !indexed {
 		return "", false, fmt.Errorf(
 			"%w: sidecar %s is not indexed; import it before metadata export",

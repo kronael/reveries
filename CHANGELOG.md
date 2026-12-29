@@ -53,6 +53,8 @@ To move an existing gallery to this version, follow the
   signs in first and keeps the invite.
 - `clientSecretFile` of a sign-in provider names a file with the client secret,
   so the configuration holds no secret.
+- A folder directly in a source may be a link. Its photos stay while its disk is
+  away.
 
 ### Changed
 

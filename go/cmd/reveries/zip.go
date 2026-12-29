@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 )
@@ -75,7 +76,7 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 					continue
 				}
 				filename := stringValue(file["filename"], "")
-				handle, info, err := server.OpenRegularFileInRoot(source.Dir, filename)
+				handle, info, err := server.OpenRegularFileInRoot(galleryindex.Folder(source.Dir, filename))
 				if err == nil {
 					err = handle.Close()
 				}
@@ -197,7 +198,7 @@ func zipSize(members []zipMember, note, password string) int64 {
 }
 
 func writeZipMember(writer io.Writer, member zipMember) error {
-	handle, _, err := server.OpenRegularFileInRoot(member.root, member.filename)
+	handle, _, err := server.OpenRegularFileInRoot(galleryindex.Folder(member.root, member.filename))
 	if err != nil {
 		return err
 	}

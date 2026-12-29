@@ -246,6 +246,25 @@ func TestASourceThatWasAwayIsReadAtTheNextVisit(t *testing.T) {
 	watched.expect(2)
 }
 
+func TestANewPhotoInALinkedFolderIsNoticed(t *testing.T) {
+	root, disk := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(disk, "a.jpg"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	photos := filepath.Join(root, "photos")
+	if err := os.Mkdir(photos, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(disk, filepath.Join(photos, "20240518-trip")); err != nil {
+		t.Fatal(err)
+	}
+	watched := startWatching(t, root, nil)
+	if err := os.WriteFile(filepath.Join(disk, "b.jpg"), []byte("b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	watched.expect(2)
+}
+
 func TestLostNoticesLoseNoPhoto(t *testing.T) {
 	watched := startWatching(t, t.TempDir(), nil)
 	watched.write("a.jpg")

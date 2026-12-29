@@ -564,7 +564,7 @@ func TestGitignorePatternsMarkerAndSymlinkBoundary(t *testing.T) {
 	writeFixture(t, filepath.Join(dir, "private", "hidden.jpg"), "hidden")
 	outside := t.TempDir()
 	writeFixture(t, filepath.Join(outside, "outside.jpg"), "outside")
-	if err := os.Symlink(outside, filepath.Join(dir, "escape")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(dir, "nested", "escape")); err != nil {
 		t.Fatal(err)
 	}
 	excludes := filepath.Join(t.TempDir(), ".gitignore")
@@ -581,7 +581,7 @@ func TestGitignorePatternsMarkerAndSymlinkBoundary(t *testing.T) {
 	for _, entry := range result.Index.Data {
 		names = append(names, entry.Filename)
 	}
-	want := []string{"private", "private/.galleryignore", "nested", "nested/root.txt", "escape", "keep.tmp"}
+	want := []string{"private", "private/.galleryignore", "nested", "nested/root.txt", "keep.tmp"}
 	if !reflect.DeepEqual(names, want) {
 		t.Fatalf("entries = %v, want %v", names, want)
 	}

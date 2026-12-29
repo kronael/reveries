@@ -14,7 +14,9 @@ import (
 	"testing"
 	"time"
 
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -558,5 +560,40 @@ func TestMoveToTrashWritesNothingWhenThePhotosAreGone(t *testing.T) {
 	}
 	if tree := readTree(t, dir); tree != "" {
 		t.Errorf("tree = %s", tree)
+	}
+}
+
+func TestAPhotoInALinkedFolderIsServedButNotMoved(t *testing.T) {
+	dir, disk := t.TempDir(), t.TempDir()
+	writeFiles(t, disk, map[string]string{"trip/in/a.jpg": "photo-a", "secret": "other"})
+	for name, target := range map[string]string{"trip": filepath.Join(disk, "trip"), "b.jpg": filepath.Join(disk, "secret")} {
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(disk, "secret"), filepath.Join(disk, "trip/in/link.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	handle, info, err := server.OpenRegularFileInRoot(galleryindex.Folder(dir, "trip/in/a.jpg"))
+	if err != nil || info.Size() != 7 {
+		t.Fatalf("open: %v", err)
+	}
+	if err := handle.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"b.jpg", "trip/in/link.jpg", "trip/../../secret", "../secret"} {
+		if handle, _, err := server.OpenRegularFileInRoot(galleryindex.Folder(dir, name)); err == nil {
+			_ = handle.Close()
+			t.Errorf("%s opened", name)
+		}
+	}
+	for _, folder := range []string{"new", trashFolder} {
+		before := readTree(t, disk)
+		if err := moveFiles(dir, []string{"trip/in/a.jpg"}, folder); err == nil || !strings.Contains(err.Error(), "linked folder") {
+			t.Errorf("move to %s: %v", folder, err)
+		}
+		if after := readTree(t, disk); after != before {
+			t.Errorf("tree =\n%s\nwant\n%s", after, before)
+		}
 	}
 }

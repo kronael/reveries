@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 )
@@ -48,7 +49,7 @@ func (gallery *Gallery) handleSources(
 		writeError(writer, http.StatusNotFound, "File not found")
 		return
 	}
-	handle, info, err := server.OpenRegularFileInRoot(root, filename)
+	handle, info, err := server.OpenRegularFileInRoot(galleryindex.Folder(root, filename))
 	if err != nil {
 		writeError(
 			writer,

@@ -28,7 +28,8 @@ sudo mkdir -p "$REVERIES_DATA/photos" "$REVERIES_DATA/config"
 sudo chown -R "$(id -u):$(id -g)" "$REVERIES_DATA"
 ```
 
-Put your media in `photos`. Save the following as `$REVERIES_DATA/config/reveries.config.yml`.
+Put your media in `photos`. Each folder there becomes an album, and it may be a
+link to a folder that the gallery can reach. Save the following as `$REVERIES_DATA/config/reveries.config.yml`.
 Paths inside the container start at `/srv/data/reveries` even if you mount another directory there.
 
 **Anyone who can reach this gallery can browse it and download originals.**

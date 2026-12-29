@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/kronael/reveries/go/internal/common"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 type sourceFile struct {
@@ -131,6 +132,11 @@ func moveFiles(dir string, photos []string, folder string) error {
 	}
 	// Only renames went through it.
 	defer root.Close() //nolint:errcheck
+	for _, photo := range photos {
+		if linked, _ := galleryindex.Folder(dir, photo); linked != dir {
+			return fmt.Errorf("%s is in a linked folder: move it by hand", photo)
+		}
+	}
 	folders := map[string][]string{folder: photos}
 	if folder != trashFolder {
 		if err := checkFolder(root, folder); err != nil {
