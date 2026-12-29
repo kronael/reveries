@@ -183,8 +183,8 @@ func (gallery *Gallery) openInvite(writer http.ResponseWriter, request *http.Req
 }
 
 func (gallery *Gallery) invitedPhotos(invite inviteConfig) string {
-	if invite.Filter == nil {
-		return gallery.publicBase()
+	if invite.Filter == nil || strings.TrimSpace(*invite.Filter) == "" {
+		return gallery.publicBase() + "photos"
 	}
 	return gallery.publicBase() + "photos?q=" + url.QueryEscape(*invite.Filter)
 }

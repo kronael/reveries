@@ -187,3 +187,22 @@ func TestAKnownAccountKeepsTheInviteThroughTheSignIn(t *testing.T) {
 		t.Errorf("add after the sign-in: %d", status)
 	}
 }
+
+func TestAnAllPhotosInviteAndSignInLinkLandOnPhotos(t *testing.T) {
+	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	rig := newOAuthRig(t, "users:\n"+rootUsers+"- username: bob\n  filter: id:none\n"+
+		"invites:\n- token: alltok\n  expires: "+expires+"\n  maxUses: 1\n  used: 0\n"+
+		"- token: signtok\n  user: bob\n  expires: "+expires+"\n  maxUses: 1\n  used: 0\n")
+	session := rig.gallery.sessions.start("bob")
+	if status, location := rig.addInvite("alltok", sessionHeader(session)); status != http.StatusSeeOther || location != "/reveries/photos" {
+		t.Fatalf("all-photos invite: status %d to %q, want 303 to /reveries/photos", status, location)
+	}
+	again := adminCall{path: "/auth/sign-in?invite=alltok", headers: sessionHeader(session)}.serve(rig.routes)
+	if again.Code != http.StatusSeeOther || again.Header().Get("Location") != "/reveries/photos" {
+		t.Errorf("re-opened all-photos invite: status %d to %q, want 303 to /reveries/photos", again.Code, again.Header().Get("Location"))
+	}
+	signedIn := rig.signIn("google", "signtok")
+	if signedIn.Code != http.StatusSeeOther || signedIn.Header().Get("Location") != "/reveries/photos" {
+		t.Errorf("OAuth sign-in link: status %d to %q, want 303 to /reveries/photos", signedIn.Code, signedIn.Header().Get("Location"))
+	}
+}

@@ -145,6 +145,9 @@ func TestAnInvitedPersonJoinsAndReturnsWithAPasskey(t *testing.T) {
 	if !strings.Contains(page, "This browser cannot make a passkey here.") {
 		t.Errorf("a browser without passkeys sees an empty join page: %.600s", page)
 	}
+	if !strings.Contains(page, `data-next="/photos"`) {
+		t.Errorf("passkey join form does not land on /photos: %.600s", page)
+	}
 	username := rig.sessionOf(rig.join(phone, "tok", "Anna"))
 	users := rig.users()
 	anna := users[len(users)-1]
@@ -215,7 +218,7 @@ func TestASignInLinkOpensTheSameAccountOnce(t *testing.T) {
 		t.Errorf("a replaced link = %d", answer.Code)
 	}
 	page := getPage(rig.routes, "/auth/sign-in?invite="+token, "")
-	if !strings.Contains(page, "Welcome back") || strings.Contains(page, "Your name") {
+	if !strings.Contains(page, "Welcome back") || strings.Contains(page, "Your name") || !strings.Contains(page, `data-next="/photos"`) {
 		t.Errorf("the page of a sign-in link: %.900s", page)
 	}
 	replacement := newDevice(t)

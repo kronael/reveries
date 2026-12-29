@@ -7,7 +7,7 @@
   search for photos, and add tags and comments.</p>{{end}}
 <div class="short-form sign-in">
   {{if .PasskeyHost}}
-  <form method="post" hidden data-host="{{.PasskeyHost}}" action="{{.AssetBase}}auth/{{if .Invite}}new-passkey{{else}}passkey{{end}}" data-next="{{if .Invite}}{{.AssetBase}}auth/{{else}}{{.Next}}{{end}}">
+  <form method="post" hidden data-host="{{.PasskeyHost}}" action="{{.AssetBase}}auth/{{if .Invite}}new-passkey{{else}}passkey{{end}}" data-next="{{if .Invite}}{{.AssetBase}}photos{{else}}{{.Next}}{{end}}">
     {{if .Invite}}<input type="hidden" name="invite" value="{{.Invite}}">
     {{if not .Returning}}<label>Your name<input name="name" autocomplete="name" required></label>{{end}}{{end}}
     <button class="primary">{{if .Invite}}Create a passkey{{else}}Sign in with a passkey{{end}}</button>

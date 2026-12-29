@@ -198,7 +198,7 @@ func (gallery *Gallery) handleProviderCallback(
 			}
 			gallery.startSession(writer, username)
 			gallery.usersMutex.Unlock()
-			redirect(writer, gallery.publicBase()+"auth/")
+			redirect(writer, gallery.publicBase()+"photos")
 		}
 		return
 	}

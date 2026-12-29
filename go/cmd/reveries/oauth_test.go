@@ -384,7 +384,7 @@ func TestInviteCreatesAnAccountThroughEveryProvider(t *testing.T) {
 	for name := range providers {
 		rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
 		recorder := rig.signIn(name, "tok")
-		if recorder.Code != http.StatusSeeOther || recorder.Header().Get("Location") != "/reveries/auth/" {
+		if recorder.Code != http.StatusSeeOther || recorder.Header().Get("Location") != "/reveries/photos" {
 			t.Fatalf("%s: callback status %d to %q: %s", name, recorder.Code,
 				recorder.Header().Get("Location"), recorder.Body)
 		}
