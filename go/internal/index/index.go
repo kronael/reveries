@@ -426,12 +426,14 @@ func walk(
 			}
 			return nil
 		}
-		if previous, exists := known[relative]; exists && item.Type()&fs.ModeSymlink != 0 {
-			entries = append(append(entries, previous), knownBelow(known, relative)...)
-			if options.Logf != nil {
-				options.Logf("The linked folder %s is away or empty. Its photos stay in the gallery", filename)
+		if item.Type()&fs.ModeSymlink != 0 {
+			if _, said := saidSkipped.LoadOrStore(filename, true); !said && options.Logf != nil {
+				options.Logf("The linked folder %s is away or empty. Photos of it that the gallery knows stay", filename)
 			}
-			return nil
+			if previous, exists := known[relative]; exists {
+				entries = append(append(entries, previous), knownBelow(known, relative)...)
+				return nil
+			}
 		}
 		info, err := item.Info()
 		if errors.Is(err, fs.ErrNotExist) {

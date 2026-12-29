@@ -2,6 +2,7 @@ package index
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -19,7 +20,8 @@ func Walk(root string, visit fs.WalkDirFunc, refused func(filename string)) erro
 		}
 		target, err := filepath.EvalSymlinks(filename)
 		direct := filepath.Dir(filename) == filepath.Clean(root)
-		if direct && (errors.Is(err, fs.ErrNotExist) || err == nil && emptyFolder(target)) {
+		// A dead disk or a locked folder above the target is no missing file.
+		if direct && (err != nil || emptyFolder(target)) {
 			return visit(filename, item, nil)
 		}
 		info, err := os.Stat(filename)
@@ -29,13 +31,17 @@ func Walk(root string, visit fs.WalkDirFunc, refused func(filename string)) erro
 			return nil
 		}
 		// The slash makes WalkDir read the target.
-		return filepath.WalkDir(filename+"/", func(name string, item fs.DirEntry, walkErr error) error {
+		err = filepath.WalkDir(filename+"/", func(name string, item fs.DirEntry, walkErr error) error {
 			if walkErr == nil && item.Type()&fs.ModeSymlink != 0 {
 				refused(name)
 				return nil
 			}
 			return visit(filepath.Clean(name), item, walkErr)
 		})
+		if target, gone := filepath.EvalSymlinks(filename); err == nil && (gone != nil || emptyFolder(target)) {
+			return fmt.Errorf("linked folder %s went away while it was read", filename)
+		}
+		return err
 	})
 }
 

@@ -1,5 +1,14 @@
 ## Open
 
+### RV275 — Move offers a linked folder and then refuses it (2026-12-29)
+
+The list of folders comes from the photos, so it holds linked folders. Move into
+one answers `trip is not a folder` and changes nothing
+(`handleFolders` and `checkFolder` in `go/cmd/reveries/move.go`).
+
+- **Severity:** low
+- **Status:** open
+
 ### RV274 — An invite can look used where a filter shuts its photos out (2026-12-28)
 
 `addsPhotos` in `go/cmd/reveries/invites.go` finds an invite's filter in the

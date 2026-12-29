@@ -88,3 +88,25 @@ func TestAFolderDirectlyInASourceMayBeALink(t *testing.T) {
 		t.Errorf("photos without the link = %q", names)
 	}
 }
+
+// A dead disk and a locked folder above the target give errors other than "not found".
+func TestALinkThatCannotBeFollowedKeepsItsPhotos(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a locked folder")
+	}
+	dir, disk := t.TempDir(), filepath.Join(t.TempDir(), "disk")
+	writeFixture(t, filepath.Join(disk, "trip", "one.jpg"), "one")
+	if err := os.Symlink(filepath.Join(disk, "trip"), filepath.Join(dir, "trip")); err != nil {
+		t.Fatal(err)
+	}
+	filename := filepath.Join(t.TempDir(), "index.idx")
+	for _, mode := range []os.FileMode{0o755, 0, 0o755} {
+		if err := os.Chmod(disk, mode); err != nil {
+			t.Fatal(err)
+		}
+		result, err := Update(context.Background(), dir, filename, Options{Checksum: true, KeepKnown: true})
+		if err != nil || len(result.Index.Data) != 2 {
+			t.Errorf("mode %o: entries = %+v, %v", mode, result.Index.Data, err)
+		}
+	}
+}
