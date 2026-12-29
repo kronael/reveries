@@ -21,7 +21,7 @@ export function searchPage(items: Item[] = [item()], offset = 0, total = items.l
 
 export const suggested: Suggestions = {
   tags: [{name: 'summer', query: 'tag:summer', count: 1}],
-  directories: [{path: 'Trips/Summer', query: 'path:"Trips/Summer"', count: 1}],
+  directories: [{path: 'Trips/Summer', name: 'Summer', query: 'path:"Trips/Summer"', count: 1}],
   years: [{year: 2024, query: 'year:2024', count: 1}], places: [],
   videos: {query: 'type:video', count: 0}, recent: ['summer'],
 }

@@ -32,7 +32,7 @@ export function SearchPanel() {
           onClick={event => { event.preventDefault(); submit(row.query) }}>
           <div className="group-cover">{row.cover &&
             <img src={toAbsoluteUrl(`files/${row.cover}`)} alt="" />}</div>
-          <strong>{row.path!.split('/').pop()}</strong>{' '}
+          <strong>{row.name}</strong>{' '}
           <small>{plural(row.count, 'item')}</small>
         </a>)}</div></section>}
       {rows('Years', data.years)}

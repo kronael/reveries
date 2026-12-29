@@ -755,7 +755,7 @@ describe('basic browse', () => {
   it('shows folder cards and one-line chips without empty suggestions', async () => {
     worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({...suggested,
       tags: [{name: 'summer', query: 'tag:summer', count: 3}, {name: 'gone', query: 'tag:gone', count: 0}],
-      directories: [{path: 'Trips/Summer', query: 'path:"Trips/Summer"', count: 2, cover: 'a.jpg'}]})))
+      directories: [{path: 'Trips/Summer', name: 'Summer', query: 'path:"Trips/Summer"', count: 2, cover: 'a.jpg'}]})))
     renderGallery('/')
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe('Search')

@@ -92,6 +92,9 @@ func termLabel(term *query.Node) string {
 	}
 	switch term.Key {
 	case "path":
+		if name := stories.FolderName(value); name != value {
+			return name
+		}
 		return "Folder " + value
 	case "tag":
 		if owner := tagOwner(value); owner != "" {

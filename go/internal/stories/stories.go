@@ -139,7 +139,7 @@ func Title(key string) string {
 		return trip
 	}
 	if folder, found := strings.CutPrefix(key, folderPrefix); found {
-		return folder
+		return FolderName(folder)
 	}
 	month, err := time.Parse("2006-01", key)
 	if err != nil {

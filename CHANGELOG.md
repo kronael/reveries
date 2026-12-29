@@ -58,6 +58,9 @@ To move an existing gallery to this version, follow the
 
 ### Changed
 
+- A folder with a date at the start of its name reads as a name:
+  `20240518_our-trip` is shown as "Our trip, 18 May 2024". Search finds it by
+  its words too. The folder on the disk stays as it is.
 - `path:trips` finds the folder with everything in it, also as a filter of a
   user or an invite. `not path:private` shuts out its folders too. **Check your
   users and invites:** a filter `path = trips` now also shows the folders in it.

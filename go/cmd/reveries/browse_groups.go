@@ -58,7 +58,7 @@ func browseTag(name string) (kind, title string) {
 
 func browseIdentity(row *suggestion) (kind, identity, title string) {
 	if row.Path != "" {
-		return "folder", row.Path, row.Path
+		return "folder", row.Path, stories.FolderName(row.Path)
 	}
 	if strings.HasPrefix(row.Query, "city:") {
 		return "city", query.ToLower(row.Name), row.Name

@@ -608,3 +608,19 @@ func TestSearchMarksABurstOnlyInDateOrder(t *testing.T) {
 		t.Errorf("a page that starts inside a burst loses it: %+v", second.Items)
 	}
 }
+
+// A dated folder is found by its words and shown with its date.
+func TestADatedFolderReadsAsAName(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","files":[{"filename":"20240518_our-trip/a.jpg"}]}`)})
+	var body suggestions
+	searchResponse(t, gallery, "/api/suggest.json?text=our", &body)
+	if len(body.Directories) != 1 || body.Directories[0].Name != "Our trip, 18 May 2024" || body.Directories[0].Path != "20240518_our-trip" {
+		t.Fatalf("directories = %+v", body.Directories)
+	}
+	var page searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(body.Directories[0].Query), &page)
+	if page.Total != 1 || page.Title != "Our trip, 18 May 2024" {
+		t.Fatalf("page = %+v", page)
+	}
+}
