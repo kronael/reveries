@@ -272,6 +272,9 @@ func serverWatchOptions() gallerypipeline.WatchOptions {
 }
 
 func (gallery *Gallery) logStartup() {
+	if !gallery.access().gated {
+		gallery.logf("server.auth is not set: everybody who reaches this address sees every photo")
+	}
 	if gallery.plugins != nil {
 		for _, status := range gallery.plugins.Catalog() {
 			if detail := cmp.Or(status.Error, status.HealthError, status.Warning); detail != "" {
