@@ -95,7 +95,7 @@ With [the demo](../../README.md#build-an-isolated-demo-gallery) open, try these 
 - Search plain words such as `dog on a beach`, a tag, a folder or a date. `tag:beach`,
   `semantic:"dog"` and `type:video` narrow a search. Try similar and face searches.
 - Open Details, zoom into the panorama, and download originals. Enable
-  Home → Settings → Advanced → Show found faces and objects for face and object overlays.
+  Settings → Advanced → Show found faces and objects for face and object overlays.
 - Select photos and edit tags. Check server-sent event updates in a second tab and saved tags after reload.
 - Play a slideshow. Compare favorite pizza and near-variant timing. Open both video posters and play the videos.
 

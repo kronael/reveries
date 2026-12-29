@@ -5,17 +5,20 @@ as sharing an album, see [User flows](FLOWS.md#user-flows).
 
 ## Screens
 
-### Home and categories
+### Photos, Browse and categories
 
-Home (`/`) shows the categories you can open. On this day comes first when
+Opening the gallery (`/`) shows the photo list (`/photos`) containing the photos
+you may see.
+
+Browse (`/browse/years`) shows the categories you can open. On this day comes first on Years when
 earlier years have photos from today's date, with one card per matching year.
-Years and their albums run oldest first, a folder before the folders inside it. Without dated photos, Home shows
-Recent photos. All photos sits in the desktop strip.
+Years and their albums run oldest first, a folder before the folders inside it. Without dated photos, Browse opens the first available category or says No photos yet.
 
-Below 768 px, Home, Photos, Search and Settings sit at the bottom. The viewer,
+Photos, Browse, Search and Settings sit in that order in the top bar on desktop
+and at the bottom below 768 px. The viewer,
 slideshow and selection have their own controls. Settings and Actions open
-from the bottom as sheets. Home in that bar is current on Home, its categories
-and every group, Photos only on all photos.
+from the bottom as sheets on phones. Photos is current on all photos, Browse on
+categories and photo groups, Search on search screens.
 
 Each category (`/browse/:category`) has a strip above horizontal rows of
 cards. Each card shows a cover, name and count. A year has its
@@ -54,16 +57,15 @@ match first. Open all shows the group. Show as list shows all matches together.
 
 ### Search, lists and map
 
-Only Home and its results (`/search/:term`) have a search field. Focus it
+Search (`/search/` and `/search/:term`) has a search field. Focus it or open Search
 for suggestions. Search and Clear search sit beside the field. Results
 start in best match order. A notice explains when search cannot see what is in
 the photos. No photos found offers Edit search.
 
 Photos (`/photos?q=`) fills the width with a grid. Its bar shows the server's
 title, such as “2024 · Tag summer” or “11 February 2024”, and the count. Sort by
-is there except during selection and on album links. The bar of every page but
-Home and the categories begins with Back, then Home, which a phone keeps in its
-bottom tabs. A person's bar also has their clearest face in a circle. A person's title is a button: Name this person, or
+is there except during selection and on album links. Pages below the top tabs
+begin with Back; the viewer and slideshow also show Photos. A person's bar also has their clearest face in a circle. A person's title is a button: Name this person, or
 their name. It asks for the name, filled with the one they have, and puts it on
 all their photos. A name that somebody
 has is asked about first, because one name is one card: from then on a new name
@@ -85,7 +87,8 @@ End move it.
 
 A numbered badge opens a burst of similar shots in place. A long name takes
 two lines of a phone's bar at most. Depending on access, the bar offers Play
-and Actions. Look there for Select photos, Download as ZIP, Show on map and, on a
+and Actions. Look there for Select photos, Invite people to these photos (for
+admins on a rule-based list outside Trash), Download as ZIP, Show on map and, on a
 filtered list outside Trash, Show as stories. Map (`/map`) shows photo markers and a status message above
 the attribution links. Actions offers Show photos.
 
@@ -101,7 +104,7 @@ saves that choice. Ordinary names, trip labels and Text in the photo stay
 visible. See [visual design](DESIGN.md) for motion and device limits.
 
 Press `?` for this screen's [shortcuts](packages/webapp/src/keys.ts). A fine pointer also gives you a
-Shortcuts button. On Home, `/` opens Search. The first arrow key focuses
+Shortcuts button. On top screens, `/` opens Search. The first arrow key focuses
 the first visible picture. Left and Right move along a row or the strip.
 Up and Down reach other rows, paging buttons and the strip, in a photo list
 the rows of photos. Enter opens.
@@ -110,7 +113,7 @@ A new page starts at its first row. Tab follows the visual order.
 Text fields and native video controls keep their own keys. Gallery shortcuts
 ignore Alt and Meta. Only arrows take Ctrl. Escape closes a menu or panel,
 then ends selection, returns to the whole photo and finally goes back.
-Home has nowhere to go back to with Escape.
+Top screens have nowhere to go back to with Escape.
 
 ### Back and reload
 
@@ -120,12 +123,12 @@ section and row, with offsets and pixel distances. It keeps visible and
 focused rows in place as pages leave memory. If the item disappears, the
 saved position stands in. History holds no pages or images.
 
-Scrolling, closing a panel, editing a draft and choosing Home on Home add
+Scrolling, closing a panel, editing a draft and choosing the active top tab add
 no history. Reload, and a phone that dropped the tab, keep the URL, the
 positions and the draft of the tab. Back from
 a direct viewer or slideshow link opens its list, from a slideshow of all
-photos, Home. Back from a directly opened group opens its category: People for
-a person, Albums for a folder or tag, Trips, Places, Stories, and Home for a
+photos, Photos. Back from a directly opened group opens its category: People for
+a person, Albums for a folder or tag, Trips, Places, Stories, and Photos for a
 date or Trash. A person link whose face is in another group now says so and
 offers Back to People. The Back button and Escape do the same.
 
@@ -133,13 +136,13 @@ offers Back to People. The Back button and Escape do the same.
 
 `/play?q=` shows the largest preview against black, a large description
 when available and one line for date, place and position. The bar stays
-visible with Back, Home, Previous, Pause or Play, Next, Open and Shortcuts on
+visible with Back, Photos, Previous, Pause or Play, Next, Open and Shortcuts on
 non-touch screens. Most photos fade into the next. See [timing and playback](ARCHITECTURE.md#the-slideshow-plays-any-list-the-stream-can-show).
 
 ## Viewer
 
 `/view/:id` fits the photo or native video to the screen. A missing or
-inaccessible photo says Photo not found. The bar shows Back, Home, the date
+inaccessible photo says Photo not found. The bar shows Back, Photos, the date
 and a position such as “12 of 340”. Hiding it leaves the photo in place.
 
 The toolbox sits at the bottom of the photo. It offers Share, Comment,
@@ -194,9 +197,10 @@ finally the ID and type. ISO, aperture and focal length must be positive.
 Unknown shutter values stay hidden.
 
 Admins with a writable source find Trash in Settings. It shows the retention
-period, how to keep a photo and, without photos, Trash is empty. A trashed photo offers Details only, including
-the deletion date and read-only comments. You can move a selection out of
-Trash. Edit tags, Download and another move to Trash are unavailable.
+period, how to keep a photo (Put back or Move) and, without photos, Trash is empty. A trashed photo offers Details only, including
+the deletion date and read-only comments. In selection mode, Put back comes first
+and returns each selected photo to its original folder without asking; Move lets
+you choose another folder. Edit tags, Download and another move to Trash are unavailable.
 
 ## Selection and tag editing
 
@@ -205,14 +209,15 @@ selection. Shift-click selects a range. Browsing alone selects nothing.
 The bar shows the count, then Select all, or how many of a longer list are
 loaded so far, then Clear selection once something is selected, and Done. After
 them, on a phone in a second row, come Edit tags, Move or delete, Download and
-Select event as permitted.
+Select event as permitted (in Trash, Put back comes first, followed by Move and
+Select event).
 
 Edit tags replaces the bar with a count, up to eight thumbnails, Add tag,
 Current tags and Recent tags. Fractions show partial matches. Signed-in
 users can choose Add to my tags. Add, Enter and comma save distinct names
 immediately. Done exits. Success names the tag and number of photos.
 
-Home and Back clear selection. Not saved yet keeps pending and failed edits
+Back and leaving the list clear selection. Not saved yet keeps pending and failed edits
 in Edit tags or Unsaved tags until reload. Retry resends the same change to
 the same photos. Move and Download each show the target count. Close Move
 returns to the selection.
@@ -221,7 +226,7 @@ returns to the selection.
 
 The server renders these [pages](go/internal/server/pages). See [account and sharing tasks](FLOWS.md#sign-in-and-account).
 
-- A private Home and `/auth/sign-in` offer a passkey on the public address
+- A private gallery at `/` and `/auth/sign-in` offer a passkey on the public address
   and configured providers. Sign in with a password expands the form. It
   opens by default if it's the only choice and stays open after an error.
   Privacy (`/privacy`) and Terms (`/terms`) are public.

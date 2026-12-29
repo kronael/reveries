@@ -51,14 +51,15 @@ badge at bottom right counts the shots in a burst.
 Give controls at least 44 px of space. The title takes the space before the
 actions on its right. Bar icons have accessible names and 48 px square
 targets without borders or fill. The first sign or word of a bar stands 16 px
-from the edge, and on Home and its categories at the edge of the column. The
+from the edge, and on Browse and Search at the edge of the column. The
 bar stays at the top of every category, so the strip never moves. Use `--surface-2` on hover and for an open
 menu, and accent rings on focus. Sort by places a native select over the
 icon and uses the accent for explicit order. The category strip underlines
 the current choice in `--ink` and shows other labels in `--ink-2`.
 
-The phone bar puts a 24 px icon above a 13 px label in a target at least
-56 px high. The current tab uses `--ink`. A profile picture replaces the
+The desktop bar and phone tab bar both put Photos, Browse, Search and Settings
+in that order. The phone bar puts a 24 px icon above a 13 px label in a target at least
+56 px high. The current tab uses `--ink` on phones and `--accent` on desktop. A profile picture replaces the
 gear in a 32 px circle up top or 24 px in the tab bar.
 
 The quick slider at the right edge is a 2 px translucent line in a 44 px wide
@@ -67,7 +68,7 @@ target and the date on a `--surface` pill beside it. The thumb grows to 36 px
 while dragged. With a mouse the slider rests as an 8 px `--ink-2` bar, without
 track or labels.
 
-The desktop magnifier expands into one rounded field with Search and Clear
+Search shows one rounded field with Search and Clear
 search. Suggestions show chips for tags, years, places and videos with
 positive counts. Folder cards show a cover, name and count at 144 px wide.
 The link uses the full relative path. Keep a thin scrollbar for folder
@@ -152,8 +153,8 @@ two columns with long fields such as link addresses across both.
 `:root` uses `color-scheme: dark` for native controls and scrollbars. Each
 screen has one vertical scroller with the shared gutter. The grid fills
 its content width. Search suggestions above results scroll separately
-past 45% of screen height, 75% on phones. On Home they take the height they
-need and the rows below make way.
+past 45% of screen height, 75% on phones. On an empty search they take the height they
+need.
 
 Use locally bundled Source Sans 3 at 16 px for body text and 14 px for
 counts. Write “1 photo” or “203 photos”. A video counts as a photo, except

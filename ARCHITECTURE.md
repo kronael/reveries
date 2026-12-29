@@ -224,7 +224,10 @@ them and exits 0. A range of `bytes=-0` returns 416 with `Content-Range: bytes *
 - [Search](go/cmd/reveries/search.go) `GET /api/search.json` returns items,
   total, offset, limit, `title` and month offsets in date order. Face searches
   and lists of one person set `nameable`. A list of one person has that
-  person's `face`, and their `name`, also as `title`, once they have one. If `around` names a hidden or missing
+  person's `face`, and their `name`, also as `title`, once they have one.
+  For an admin who can create invites, fixed-rule lists outside Trash also set
+  `inviteFilter` with the query stripped of sort order (excluding bare text,
+  stories, `similar:`, `face:`, `person:`, `semantic:` and `tag:hidden`). If `around` names a hidden or missing
   entry, paging uses `offset`. See [Stories](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
   and [slideshow timing](#the-slideshow-plays-any-list-the-stream-can-show).
 - [Suggestions](go/cmd/reveries/suggest.go) `GET /api/suggest.json` lists tags,
@@ -436,8 +439,9 @@ Opening them in File Explorer remains unverified.
 ### Move renames originals inside one source
 
 `GET /api/move` lists writable folders. `POST /api/move` moves each `id` into
-`folder`. Both require admin access and a writable source (403 otherwise).
-A refused move returns 409 and a reason.
+`folder`, or returns trashed photos to their original folders when `restore=1`
+is sent without `folder`. Both require admin access and a writable source (403 otherwise).
+A refused move or put back returns 409 and a reason.
 
 The server checks its own write access. Album links never allow moves.
 [A move](go/cmd/reveries/move.go) keeps each file name and uses `os.Root`
@@ -464,7 +468,12 @@ folder with that name. The browser checks `inTrash` in the response.
 When a disk is absent, its Trash stays hidden. Copies outside Trash stay visible.
 
 The gallery preserves the original path under a date 180 days ahead, as in
-`Trash/until 2027-06-22/Prague/a.jpg`. **At startup, and at most once a day
+`Trash/until 2027-06-22/Prague/a.jpg`. Put back (`restore=1`) strips
+`Trash/until <date>/` and returns each selected photo and its sidecars to that
+folder (or the top of the source when there is no subfolder). Like Move, it is
+all-or-nothing: a name collision, an unmakable folder or a photo in Trash
+without a `Trash/until <date>/` path refuses everything and tells the admin to
+use Move. **At startup, and at most once a day
 while somebody is there, it deletes folders whose date has passed.** Other files in Trash stay hidden and escape
 deletion. Previews remain until `reveries storage purge`.
 
@@ -492,7 +501,8 @@ password, linked provider, passkey or share link.
 [Admin](go/cmd/reveries/admin.go) serves HTML forms without script. Non-admins
 get 403. `GET /admin/` lists users. `GET /admin/create-user` and
 `GET /admin/users/{name}` open separate forms. `POST /admin/users` accepts
-`username`, `filter`, `admin` and `password`. Set `new` to require a new name.
+`username`, `all` or `filter` (never neither and never both), `admin` and `password`.
+Set `new` to require a new name.
 An empty password keeps the existing one. Use `POST /admin/users/{name}/delete`
 to delete or `POST /admin/users/{name}/unlink/{provider}` to unlink.
 `GET /admin/access` compares photo counts by source, directory and tag
@@ -567,11 +577,13 @@ Event writes say "A share link cannot change tags". The browser gets
 ### Invites and sign-in links
 
 [Admin](go/cmd/reveries/admin.go) lists invites at `GET /admin/invites`.
-`GET /admin/create-invite` opens the form. `POST /admin/invites` needs passkeys
-or a sign-in provider to be set up, `days` (1 to 3,650, or `forever`) and a
-positive integer `maxUses`. The form offers 7 days, which is chosen, 30 days,
+`GET /admin/create-invite` opens the form and accepts `?filter=...` to pre-fill
+the filter field. `POST /admin/invites` needs passkeys
+or a sign-in provider to be set up, `days` (1 to 3,650, or `forever`), a
+positive integer `maxUses`, and either `all` or `filter` (never neither and
+never both). The form offers 7 days, which is chosen, 30 days,
 1 year and For ever, and one use. For ever is written as a date a hundred years
-on. A blank `filter` leaves the account unrestricted by a
+on. Checking `all` leaves the account unrestricted by a
 personal filter. The optional `admin` flag grants user and invite management.
 Invalid input gives 400 without a write. Success opens
 `GET /admin/invites/{token}`.
@@ -586,18 +598,19 @@ hyphen and eight random characters, even for an admin invite.
 A signed-in member sees what the invite adds and confirms it with
 `POST /auth/invite`. The member's filter becomes `(own) or (invite)`, an invite
 without a filter removes it, and the `admin` flag adds admin rights. Nothing is
-taken away. The member lands on the invite's photos. An invite that adds nothing
+taken away. The member lands on the invite's photos, or `/photos` when the
+invite covers all photos. An invite that adds nothing
 spends no use and opens those photos, also when it is spent or expired. The
 session of an album link counts as a stranger.
 
-Only a successful redemption spends a use, even if the person closes Account
-without saving a profile. Their username starts with `u-` and a random suffix.
+Only a successful redemption spends a use, and the new member lands on `/photos`.
+Their username starts with `u-` and a random suffix.
 `POST /admin/invites/{token}/revoke` removes even an expired or spent invite
 with an unusable filter. Existing accounts stay active.
 
 A sign-in link is an invite with `user`. `POST /admin/users/{name}/sign-in-link` makes one with
 one use and seven days, and replaces the user's earlier one. It adds a passkey or a provider id
-to that user. Deleting the user deletes the link.
+to that user and lands on `/photos`. Deleting the user deletes the link.
 
 ### Public photo links
 
@@ -681,7 +694,7 @@ An unavailable issuer gives 502 without blocking startup or other providers.
    user with the grant's filter and admin flag. One save records the account
    and increments `used`. Failure returns 500 without spending a use.
    An invalid grant or ID already in use returns 400. Success starts a session
-   and opens Account.
+   and opens Photos.
 5. Ordinary sign-in looks up the provider ID. An unknown ID gets a 403 page
    naming the provider and ID. Success starts a session and redirects back.
 

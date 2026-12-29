@@ -4,10 +4,10 @@
 
 ### Browse
 
-On [Home](SCREENS.md#screens), choose a category, scroll to a year and open
+The gallery opens on [Photos](SCREENS.md#screens) with every photo you may see.
+Open Browse to choose a category, scroll to a year and open
 a card. People is one grid of faces over all years. Back in the bar, or
-Escape, returns to the card you came from. Use All photos or the phone's Photos
-tab to skip the groups.
+Escape, returns to the card you came from. Choose Photos to return to all your photos.
 
 Years puts All of that year beside its folders and tags. A folder includes
 its child folders. Places uses the city at the photo's GPS position. Trips
@@ -23,14 +23,14 @@ isn't in the row. Choose Show as stories in Actions on a filtered list to follow
 
 ### Find and sort
 
-Open Search on Home or the phone's Search tab. Type [a query](QUERIES.md)
+Open Search from the top bar or phone tabs. Type [a query](QUERIES.md)
 or choose a suggestion. Plain words find names, tags, folders, places,
 dates and pictures. Text matches come first. Submit an empty field for
 All photos. A failed search leaves the input in place.
 
 While you edit, the results below still belong to the last search. Clear
-search returns to the categories. Reopen Search to resume the draft and
-results. Back restores your earlier search and position, even from Home.
+search returns to suggestions. Reopen Search to resume the draft and
+results. Back restores your earlier search and position.
 
 Use Sort by to pick a direction for Photo date, File name, File modified
 or Date added. Date added uses the file's status change time, which can
@@ -52,7 +52,7 @@ when it asks. Show photos returns to the list.
 
 ### Play on a TV
 
-On Home, Tab to All photos or a group and press Enter. Press `p` or the
+On Photos or Browse, Tab to a photo or group and press Enter. Press `p` or the
 remote's play key wherever Play appears. From a list the slideshow starts
 with that list. From the viewer it starts at the current photo. Category
 screens, empty lists, single-result viewers and public photo pages lack Play.
@@ -101,8 +101,8 @@ the tag but loses sight of the photo. Ask an admin to remove it.
 
 To delete photos, choose Move or delete, then Trash. Check the deletion date in
 Details. After 180 days the server deletes them for good. To keep them or
-download them, open Settings, choose Trash and
-move them back into a folder before that date.
+download them, open Settings, choose Trash, select them and choose Put back to
+return them to their original folders, or Move to pick another folder, before that date.
 
 ### Download originals
 
@@ -136,32 +136,35 @@ opens Account with that photo selected.
 
 ### Manage access
 
-Open Settings, then Admin. In Users choose Create user and set a filter.
+Open Settings, then Admin. In Users choose Create user and either tick All
+photos or enter a filter.
 Open a user to edit access, set a password, unlink a provider or delete
 the account. Changes apply on the next request. See [which changes end
 sessions](ARCHITECTURE.md#users-live-in-one-file-the-server-owns).
 Use Access to compare visible photos. Under Links you can open a shared
 photo or stop sharing it.
 
-**Invite a new member.** In Invites choose Create invite. The form shows the
+**Invite a new member.** On a folder, album, tag, place, trip, year or named
+person list, choose Invite people to these photos in Actions to open the form
+with the filter filled in. Or open Invites and choose Create invite, then either
+tick All photos or enter a filter. The form shows the
 address of the invite. Its last part is random. You can type a name such as
 `summer-2026` there, and letters follow it. Choose 7 days, 30 days, 1 year or
-For ever, and set the access. The invite is for one person unless you open For
+For ever. The invite is for one person unless you open For
 more than one person. Copy the full address or choose Email this link. The
 message includes the sign-in options and the end. The recipient enters
-a name and creates a passkey or chooses a provider, then can set a display name
-and picture in Account. Check uses on the invite page. Stop link stops further
-joins.
+a name and creates a passkey or chooses a provider, then lands on the photos.
+Check uses on the invite page. Stop link stops further joins.
 
 **Give a member more photos.** Create an invite with the new album and send it.
 A member who is signed in opens it and chooses Add to my account. Others choose
 I have an account. Sign in and add this invite. They keep what they saw before,
-and the new photos open at once. To take access away, edit the
+and the new photos open at once (or Photos for an all-photos invite). To take access away, edit the
 user and revoke an invite that still works.
 
 **Replace a lost phone.** If someone stole it, unlink its passkey first. Open the user
 and choose Create sign-in link. Send it to the account holder. They can add
-a passkey or sign in with a provider and keep their account, access and tags.
+a passkey or sign in with a provider and land on their photos, keeping their account, access and tags.
 See [link lifetimes](ARCHITECTURE.md#invites-and-sign-in-links).
 
 **Share an album.** Create a non-admin user with the album query as its
