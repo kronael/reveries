@@ -249,10 +249,7 @@ func planMoves(root *os.Root, folders map[string][]string) ([]fileMove, error) {
 
 func moveTogether(root *os.Root, moves []fileMove) error {
 	for index, move := range moves {
-		var err error
-		if dir := path.Dir(move.to); dir != "." {
-			err = root.MkdirAll(dir, 0o777)
-		}
+		err := root.MkdirAll(path.Dir(move.to), 0o777)
 		if err == nil {
 			err = moveFile(root, move.from, move.to)
 		}
