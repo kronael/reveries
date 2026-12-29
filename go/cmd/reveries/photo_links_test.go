@@ -378,7 +378,7 @@ links:
 
 func TestAnInviteCanBeMadeForEver(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers)
-	form := url.Values{"days": {"forever"}, "maxUses": {"5"}}
+	form := url.Values{"days": {"forever"}, "maxUses": {"5"}, "all": {"1"}}
 	created := postAs("root:rootpw", "/admin/invites", form).serve(rig.routes)
 	invites := rig.gallery.access().invites
 	if created.Code != http.StatusSeeOther || len(invites) != 1 || !isForEver(invites[0].Expires) || invites[0].MaxUses != 5 {

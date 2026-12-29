@@ -3,13 +3,13 @@ package main
 import (
 	"cmp"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
-
 	"time"
 
 	"github.com/kronael/reveries/go/internal/server"
@@ -124,6 +124,21 @@ func parseForm(writer http.ResponseWriter, request *http.Request) error {
 	return request.ParseForm()
 }
 
+func parsePhotoChoice(form url.Values) (*string, error) {
+	all := form.Get("all") != ""
+	filter := strings.TrimSpace(form.Get("filter"))
+	if all && filter != "" {
+		return nil, errors.New("either tick All photos or enter a photo filter, not both")
+	}
+	if !all && filter == "" {
+		return nil, errors.New("tick All photos or enter a photo filter")
+	}
+	if all {
+		return nil, nil
+	}
+	return &filter, nil
+}
+
 func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *http.Request) {
 	if err := parseForm(writer, request); err != nil {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "users", "")
@@ -131,14 +146,18 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 	}
 	username := request.PostFormValue("username")
 	adding := request.PostFormValue("new") != ""
-	filter := strings.TrimSpace(request.PostFormValue("filter"))
 	admin := request.PostFormValue("admin") != ""
 	secret := request.PostFormValue("password")
 	view, result := "user", "saved"
 	if adding {
 		view = "create-user"
 	}
-	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+	filter, err := parsePhotoChoice(request.PostForm)
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), view, username)
+		return
+	}
+	err = gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, username)
 		if adding && index >= 0 {
 			return nil, fmt.Errorf("there is a user %s already. Change them on their own page", username)
@@ -149,10 +168,7 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 			result = "added"
 		}
 		user := &users[index]
-		user.Filter = nil
-		if filter != "" {
-			user.Filter = &filter
-		}
+		user.Filter = filter
 		user.Admin = admin
 		if secret != "" {
 			user.Password = server.HashPassword(secret)
@@ -227,15 +243,18 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 			"To create invites, set server.publicUrl to the https address of the gallery.", "create-invite", "")
 		return
 	}
-	invite := inviteConfig{Expires: expires, MaxUses: maxUses, Admin: request.PostFormValue("admin") != ""}
-	if filter := strings.TrimSpace(request.PostFormValue("filter")); filter != "" {
-		invite.Filter = &filter
-		if err := cmp.Or(gallery.validateInviteFilter(invite.Filter), checkJoins(filter)); err != nil {
+	filter, err := parsePhotoChoice(request.PostForm)
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")
+		return
+	}
+	invite := inviteConfig{Expires: expires, MaxUses: maxUses, Filter: filter, Admin: request.PostFormValue("admin") != ""}
+	if invite.Filter != nil {
+		if err := cmp.Or(gallery.validateInviteFilter(invite.Filter), checkJoins(*invite.Filter)); err != nil {
 			gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")
 			return
 		}
 	}
-	var err error
 	invite.Token, err = secretName(strings.TrimSpace(request.PostFormValue("name")))
 	if err != nil {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")

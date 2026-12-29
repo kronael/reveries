@@ -60,9 +60,12 @@
   <h2>Access and password</h2>
   <form method="post" action="{{$.Base}}users">
     <input type="hidden" name="username" value="{{.Username}}">
-    <label>Photos this user can see<input name="filter" aria-describedby="filter-help" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="filter-help">Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag.</p>
-    <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
+    {{$filter := .Filter}}{{$all := eq .Filter ""}}{{$admin := .Admin}}
+    {{if $.Form}}{{$filter = $.Form.Get "filter"}}{{$all = ne ($.Form.Get "all") ""}}{{$admin = ne ($.Form.Get "admin") ""}}{{end}}
+    <label><input type="checkbox" name="all" value="1"{{if $all}} checked{{end}}>All photos</label>
+    <label>Photos this user can see<input name="filter" aria-describedby="filter-help" value="{{$filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note" id="filter-help">Tick All photos, or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag.</p>
+    <label><input type="checkbox" name="admin" value="1"{{if $admin}} checked{{end}}>Admin</label>
     <label>New password<input aria-describedby="password-help" type="password" name="password" autocomplete="new-password"></label>
     <p class="note" id="password-help">Leave empty to keep the current password.</p>
     <button class="primary" type="submit">Save {{$.Title}}</button>
@@ -114,8 +117,9 @@
   <form method="post" action="{{.Base}}users">
     <input type="hidden" name="new" value="1">
     <label>Username<input name="username" value="{{.Form.Get "username"}}" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label><input type="checkbox" name="all" value="1"{{if .Form.Get "all"}} checked{{end}}>All photos</label>
     <label>Photos this user can see<input name="filter" value="{{.Form.Get "filter"}}" aria-describedby="filter-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="filter-help">Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag.</p>
+    <p class="note" id="filter-help">Tick All photos, or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag.</p>
     <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
     <label>Password<input type="password" name="password" autocomplete="new-password" aria-describedby="password-help"></label>
     <p class="note" id="password-help">Leave empty for somebody who signs in another way.</p>
@@ -183,8 +187,9 @@
       <label><input type="radio" name="days" value="365"{{if eq $days "365"}} checked{{end}}>1 year</label>
       <label><input type="radio" name="days" value="forever"{{if eq $days "forever"}} checked{{end}}>For ever</label>
     </fieldset>
-    <label>Photos the invited person can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="invite-filter-help"></label>
-    <p class="note" id="invite-filter-help">Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag. Somebody who has an account keeps their photos and gets these too.</p>
+    <label><input type="checkbox" name="all" value="1"{{if .Form.Get "all"}} checked{{end}}>All photos</label>
+    <label>Photos the invited person can see<input name="filter" value="{{.Form.Get "filter"}}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="invite-filter-help"></label>
+    <p class="note" id="invite-filter-help">Tick All photos, or type a search such as <code>path:20240518_our-trip</code> for a folder or <code>tag:wedding</code> for a tag. Somebody who has an account keeps their photos and gets these too.</p>
     {{$uses := or (.Form.Get "maxUses") "1"}}
     <details{{if ne $uses "1"}} open{{end}}>
       <summary>For more than one person</summary>

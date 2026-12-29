@@ -116,7 +116,7 @@ func TestAdminAndAccountFormsRefuseACrossSitePost(t *testing.T) {
 	routes := gallery.routes()
 	before := readBytes(t, file)
 	form := url.Values{
-		"username": {"mallory"}, "admin": {"1"}, "name": {"Mallory"},
+		"username": {"mallory"}, "all": {"1"}, "admin": {"1"}, "name": {"Mallory"},
 		"current": {"rootpw"}, "password": {"x"},
 	}
 
@@ -191,7 +191,7 @@ func TestAdminAddsReplacesAndDeletesUsers(t *testing.T) {
 			recorder.Body)
 	}
 
-	post("/admin/users", url.Values{"username": {"carol"}, "password": {"reset"}})
+	post("/admin/users", url.Values{"username": {"carol"}, "all": {"1"}, "password": {"reset"}})
 	if status, entries := visibleCount(routes, "carol:reset"); status != 200 || entries != 16 {
 		t.Errorf("carol with no filter and a new password: status %d, %d entries, want 200 and 16",
 			status, entries)
@@ -227,16 +227,16 @@ func TestAdminRefusesASaveThatBreaksTheUsersAndNamesWhy(t *testing.T) {
 			"/admin/users", url.Values{"username": {"bob"}, "filter": {"tag in (x)"}}, "bob",
 		},
 		"bad username": {
-			"/admin/users", url.Values{"username": {"a b"}}, "a b",
+			"/admin/users", url.Values{"username": {"a b"}, "all": {"1"}}, "a b",
 		},
 		"markup username": {
-			"/admin/users", url.Values{"username": {"<script>x</script>"}}, "&lt;script&gt;",
+			"/admin/users", url.Values{"username": {"<script>x</script>"}, "all": {"1"}}, "&lt;script&gt;",
 		},
 		"anonymous": {
-			"/admin/users", url.Values{"username": {"anonymous"}}, "anonymous",
+			"/admin/users", url.Values{"username": {"anonymous"}, "all": {"1"}}, "anonymous",
 		},
 		"the last admin loses admin": {
-			"/admin/users", url.Values{"username": {"root"}}, "The gallery needs an admin",
+			"/admin/users", url.Values{"username": {"root"}, "all": {"1"}}, "The gallery needs an admin",
 		},
 		"the last admin is deleted": {
 			"/admin/users/root/delete", nil, "The gallery needs an admin",
@@ -675,14 +675,79 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 	}
 }
 
-func TestAdminFilterFieldsSayWhatEmptyMeans(t *testing.T) {
-	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+func TestAdminFilterFieldsRequireExplicitAllPhotosOrFilter(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers)
+	routes := rig.routes
+	before := string(readBytes(t, rig.file))
+
 	for _, path := range []string{"/admin/users/bob", "/admin/create-user"} {
-		page := getPage(gallery.routes(), path, "root:rootpw")
+		page := getPage(routes, path, "root:rootpw")
 		if !strings.Contains(page, "Photos this user can see") ||
-			!strings.Contains(page, "Leave empty for all photos. Or type a search such as <code>path:20240518_our-trip</code>") {
-			t.Errorf("the filter field of %s lacks its label or its help line", path)
+			!strings.Contains(page, `name="all" value="1">All photos`) ||
+			!strings.Contains(page, "Tick All photos, or type a search such as <code>path:20240518_our-trip</code>") {
+			t.Errorf("the filter field of %s lacks its All photos box, label or help line", path)
 		}
+	}
+	rootPage := getPage(routes, "/admin/users/root", "root:rootpw")
+	if !strings.Contains(rootPage, `name="all" value="1" checked>All photos`) {
+		t.Errorf("existing user without a filter must have All photos checked: %.600s", rootPage)
+	}
+	invitePage := getPage(routes, "/admin/create-invite", "root:rootpw")
+	if !strings.Contains(invitePage, `name="all" value="1">All photos`) ||
+		strings.Contains(invitePage, `placeholder="All photos"`) {
+		t.Errorf("create-invite form must show an unticked All photos box without empty placeholder: %.600s", invitePage)
+	}
+
+	for label, req := range map[string]struct {
+		path string
+		form url.Values
+		want string
+	}{
+		"create-user empty": {
+			"/admin/users", url.Values{"new": {"1"}, "username": {"carol"}},
+			"Tick All photos or enter a photo filter.",
+		},
+		"create-user both": {
+			"/admin/users", url.Values{"new": {"1"}, "username": {"carol"}, "all": {"1"}, "filter": {"path:20240518_our-trip"}},
+			"Either tick All photos or enter a photo filter, not both.",
+		},
+		"edit user empty": {
+			"/admin/users", url.Values{"username": {"bob"}},
+			"Tick All photos or enter a photo filter.",
+		},
+		"edit user both": {
+			"/admin/users", url.Values{"username": {"bob"}, "all": {"1"}, "filter": {"tag:wedding"}},
+			"Either tick All photos or enter a photo filter, not both.",
+		},
+		"create-invite empty": {
+			"/admin/invites", url.Values{"days": {"7"}, "maxUses": {"1"}},
+			"Tick All photos or enter a photo filter.",
+		},
+		"create-invite both": {
+			"/admin/invites", url.Values{"days": {"7"}, "maxUses": {"1"}, "all": {"1"}, "filter": {"path:20240518_our-trip"}},
+			"Either tick All photos or enter a photo filter, not both.",
+		},
+	} {
+		rec := postAs("root:rootpw", req.path, req.form).serve(routes)
+		body := rec.Body.String()
+		if rec.Code != http.StatusBadRequest || !strings.Contains(body, req.want) {
+			t.Errorf("%s: status %d, want 400 with %q; body: %.400s", label, rec.Code, req.want, body)
+		}
+		if req.form.Get("all") != "" && !strings.Contains(body, `name="all" value="1" checked`) {
+			t.Errorf("%s: refused form did not keep All photos checked", label)
+		}
+		if f := req.form.Get("filter"); f != "" && !strings.Contains(body, `value="`+f+`"`) {
+			t.Errorf("%s: refused form did not keep filter %q", label, f)
+		}
+	}
+	if string(readBytes(t, rig.file)) != before {
+		t.Fatal("refused forms changed the users file")
+	}
+
+	// Ticking All photos creates an all-photos invite with nil Filter in the users file.
+	okInvite := postAs("root:rootpw", "/admin/invites", url.Values{"days": {"7"}, "maxUses": {"1"}, "all": {"1"}}).serve(routes)
+	if okInvite.Code != http.StatusSeeOther || len(rig.gallery.access().invites) != 1 || rig.gallery.access().invites[0].Filter != nil {
+		t.Fatalf("all-photos invite: status %d, invites %+v", okInvite.Code, rig.gallery.access().invites)
 	}
 }
 
@@ -854,7 +919,7 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 func TestAdminNamesAnInviteLink(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers)
 	create := func(name string) *httptest.ResponseRecorder {
-		form := url.Values{"days": {"7"}, "maxUses": {"1"}, "name": {name}}
+		form := url.Values{"days": {"7"}, "maxUses": {"1"}, "all": {"1"}, "name": {name}}
 		return postAs("root:rootpw", "/admin/invites", form).serve(rig.routes)
 	}
 	if response := create("summer-2026"); response.Code != http.StatusSeeOther {
