@@ -15,8 +15,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/kronael/reveries/go/internal/query"
 )
 
 func filterOf(user userConfig) string {
@@ -273,7 +271,7 @@ func TestInviteFromListShowsGuestTheExactPhotos(t *testing.T) {
 	configFile := filepath.Join(dir, "reveries.config.yml")
 	cfg := "storage:\n  dir: " + dir + "\ndatabase:\n  file: " + dbFile + "\nevents:\n  file: " + eventsFile + "\n" +
 		"extractor:\n  apiServer:\n    url: \"\"\n" +
-		"server:\n  publicUrl: https://h/reveries/\n  auth:\n    usersFile: "+usersFile+"\n" +
+		"server:\n  publicUrl: https://h/reveries/\n  auth:\n    usersFile: " + usersFile + "\n" +
 		"    google: {clientId: gid, clientSecret: gsecret}\n"
 	if err := os.WriteFile(configFile, []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
@@ -346,7 +344,7 @@ func TestInviteFromListShowsGuestTheExactPhotos(t *testing.T) {
 		{"tag with double quote", `tag:'Say "hi"'`, `tag:'Say "hi"'`, []string{"c111111111"}, `Say "hi"`},
 		{"named person", `tag:"person/Anna"`, `tag:"person/Anna"`, []string{"a111111111"}, ""},
 		{"place", `city:"Prague"`, `city:"Prague"`, []string{"a111111111"}, ""},
-		{"trip", `tag:"journey/trip/Rome"`, `tag:"journey/trip/Rome"`, []string{"a111111111"}, ""},
+		{"place in a year", `(city:"Prague") (year:2024)`, `(city:"Prague") (year:2024)`, []string{"a111111111"}, ""},
 		{"year", "year:2024", "year:2024", []string{"a111111111", "a222222222", "b111111111", "c111111111", "e111111111"}, ""},
 	}
 
@@ -416,14 +414,15 @@ func TestInviteFromListShowsGuestTheExactPhotos(t *testing.T) {
 		"tag:wedding beach",
 		"tag:hidden",
 		"tag:mom's",
+		`tag:"journey/trip/Rome"`,
+		"path:trash/old",
+		"tag:wedding or tag:beach",
+		"not tag:wedding",
 	} {
 		page := searchIDs("root:rootpw", "", excluded)
 		if page.InviteFilter != "" {
 			t.Errorf("excluded query %q got inviteFilter %q, want empty", excluded, page.InviteFilter)
 		}
-	}
-	if parsed, err := query.Parse("semantic:beach"); err != nil || isInvitableNode(parsed.Value.(*query.Node)) {
-		t.Errorf("semantic:beach must not be invitable (err=%v)", err)
 	}
 
 	// Confirm why tag:hidden is excluded: a non-admin guest with filter tag:hidden sees 0 photos.

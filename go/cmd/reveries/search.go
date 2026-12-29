@@ -52,18 +52,18 @@ type storyPlace struct {
 }
 
 type searchPage struct {
-	Total     int            `json:"total"`
-	Offset    int            `json:"offset"`
-	Limit     int            `json:"limit"`
-	Months    *[]searchMonth `json:"months,omitempty"`
-	Slideshow bool           `json:"slideshow,omitempty"`
-	Items     []searchItem   `json:"items"`
-	Title     string         `json:"title"`
-	Nameable  bool           `json:"nameable"`
-	Face      string         `json:"face,omitempty"` // of the one person the list is of
-	Name      string         `json:"name,omitempty"` // of that person, once they have one
-	Notice    string         `json:"notice,omitempty"`
-	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
+	Total        int            `json:"total"`
+	Offset       int            `json:"offset"`
+	Limit        int            `json:"limit"`
+	Months       *[]searchMonth `json:"months,omitempty"`
+	Slideshow    bool           `json:"slideshow,omitempty"`
+	Items        []searchItem   `json:"items"`
+	Title        string         `json:"title"`
+	Nameable     bool           `json:"nameable"`
+	Face         string         `json:"face,omitempty"` // of the one person the list is of
+	Name         string         `json:"name,omitempty"` // of that person, once they have one
+	Notice       string         `json:"notice,omitempty"`
+	OrderBy      *searchOrder   `json:"orderBy,omitempty"`
 	Story        *storyPlace    `json:"story,omitempty"`
 	InTrash      bool           `json:"inTrash,omitempty"`
 	InviteFilter string         `json:"inviteFilter,omitempty"`
@@ -366,80 +366,45 @@ func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value an
 	writeJSONBody(writer, request, data)
 }
 
+// inviteFilterOf is the filter that invites people to the photos of a list, or
+// empty where the list is not a plain rule or the user cannot invite.
 func (gallery *Gallery) inviteFilterOf(request *http.Request, text string) string {
 	if !gallery.isAdmin(request) || !gallery.canJoin() {
 		return ""
 	}
 	scope, _, err := browseScope(text)
-	if err != nil || scope == "" {
+	if err != nil || scope == "" || checkJoins(scope) != nil {
 		return ""
 	}
-	parsed, err := query.Parse(scope)
-	if err != nil {
-		return ""
-	}
+	// parsed by browseScope
+	parsed, _ := query.Parse(scope)
 	root, _ := parsed.Value.(*query.Node)
-	if !isInvitableNode(root) || checkJoins(scope) != nil {
-		return ""
+	terms := []*query.Node{root}
+	if root.Type == "terms" {
+		terms = root.Value.([]*query.Node)
 	}
-	apiServerURL, apiServerTimeout := gallery.config.apiServer()
-	if _, err := server.NewQueryExecutor(server.QuerySettings{
-		Users:            serverUsers([]userConfig{{Username: "invite", Filter: &scope}}),
-		APIServerURL:     apiServerURL,
-		APIServerTimeout: apiServerTimeout,
-	}, func(string, ...any) {}); err != nil {
+	if slices.ContainsFunc(terms, func(term *query.Node) bool { return !isInvitable(term) }) {
 		return ""
 	}
 	return scope
 }
 
-func isInvitableNode(node *query.Node) bool {
-	if node == nil {
-		return false
+// isInvitable takes a term that keeps its photos. A trip changes its name with
+// new photos, and only admins see what is hidden or in Trash.
+func isInvitable(term *query.Node) bool {
+	if inner, _ := term.Value.(*query.Node); term.Type == "paren" && inner != nil {
+		term = inner
 	}
-	switch node.Type {
-	case "paren", "not":
-		child, _ := node.Value.(*query.Node)
-		return isInvitableNode(child)
-	case "terms", "and", "or":
-		children, _ := node.Value.([]*query.Node)
-		return len(children) > 0 && !slices.ContainsFunc(children, func(child *query.Node) bool {
-			return !isInvitableNode(child)
-		})
-	case "keyValue", "cmp":
-		var val string
-		if valNode, _ := node.Value.(*query.Node); valNode != nil {
-			val, _ = valNode.Value.(string)
-		}
-		switch strings.ToLower(node.Key) {
-		case "similar", "face", "person", "story", "semantic", "words":
-			return false
-		case "path":
-			lower := strings.ToLower(val)
-			trash := strings.ToLower(trashFolder)
-			if lower == trash || strings.HasPrefix(lower, trash+"/") {
-				return false
-			}
-		case "tag":
-			if strings.EqualFold(val, "hidden") {
-				return false
-			}
-		}
-		return true
-	case "inList", "allIn":
-		if strings.EqualFold(node.Key, "tags") {
-			children, _ := node.Value.([]*query.Node)
-			if slices.ContainsFunc(children, func(child *query.Node) bool {
-				val, _ := child.Value.(string)
-				return strings.EqualFold(val, "hidden")
-			}) {
-				return false
-			}
-		}
-		return true
-	case "inRange", "cmpFn", "existsFn":
-		return true
-	default:
-		return false
+	value := termValue(term)
+	switch term.Key {
+	case "tag":
+		kind, _ := browseTag(value)
+		return value != "" && kind != "journey" && !strings.EqualFold(value, "hidden")
+	case "path":
+		top, _, _ := strings.Cut(value, "/")
+		return value != "" && !strings.EqualFold(top, trashFolder)
+	case "city", "state", "country":
+		return value != ""
 	}
+	return dateTitle(term) != ""
 }
