@@ -453,10 +453,6 @@ func TestAFolderHoldsWhatIsInItsFolders(t *testing.T) {
 				key, kind, title, query string
 				ids                     []string
 			}{
-				{"folder:trips", "folder", "trips",
-					`(year:2024) (path:"trips")`, []string{searchFirstID, searchThirdID}},
-				{"folder:family", "folder", "family",
-					`(year:2024) (path:"family")`, []string{searchSecondID}},
 				{"folder:trips/beach", "folder", "trips/beach",
 					`(year:2024) (path:"trips/beach")`, []string{searchFirstID, searchThirdID}},
 				{"folder:family/beach", "folder", "family/beach",

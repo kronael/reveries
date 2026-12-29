@@ -61,7 +61,8 @@ func (moments similarMoments) lane(metadata *entryMetadata, sizes map[string]sim
 			continue
 		}
 		if album == nil || size < smallest ||
-			size == smallest && candidate.browseKey < album.browseKey {
+			size == smallest && (strings.HasPrefix(candidate.browseKey, album.browseKey+"/") ||
+				!strings.HasPrefix(album.browseKey, candidate.browseKey+"/") && candidate.browseKey < album.browseKey) {
 			album, smallest = candidate, size
 		}
 	}

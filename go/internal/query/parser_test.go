@@ -626,3 +626,12 @@ func TestCompareEntryHandlesEntriesWithoutFiles(t *testing.T) {
 		t.Error("an entry without dimensions matched a ratio")
 	}
 }
+
+// People type a folder with its slash, also inside the parentheses that join two filters.
+func TestAFolderMayEndWithItsSlash(t *testing.T) {
+	for _, text := range []string{"path:holiday/", "(path:holiday/) or (path:2024/)", "not path ~ holiday/ tag:x"} {
+		if _, err := Parse(text); err != nil {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+}

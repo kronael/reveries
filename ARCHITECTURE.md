@@ -831,8 +831,8 @@ because it expects to be the only writer of the source files. Do not let another
 program write sidecars at the same time. `export meta` skips such sidecars. A
 failed sidecar write goes to the log and leaves the event in force.
 
-Source directories provide implicit groups through exact, case-sensitive
-`path:` queries. They are derived from `files[].filename`, do not appear in
+Source directories provide implicit groups through case-sensitive `path:`
+queries, each with everything below the folder. They are derived from `files[].filename`, do not appear in
 `tags`, and cannot be removed by a tag event. Query order defines the order
 within a group. Rename a tag by retagging its members. Collection REST paths return 404.
 

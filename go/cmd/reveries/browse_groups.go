@@ -259,6 +259,13 @@ func sortedBrowseGroups(groups map[string]*browseGroup) []browseGroup {
 	for _, row := range groups {
 		rows = append(rows, *row)
 	}
+	// A folder whose photos all lie in one of its folders shows that one.
+	every := slices.Clone(rows)
+	rows = slices.DeleteFunc(rows, func(row browseGroup) bool {
+		return row.Kind == "folder" && slices.ContainsFunc(every, func(below browseGroup) bool {
+			return below.Count == row.Count && strings.HasPrefix(below.Key, row.Key+"/")
+		})
+	})
 	slices.SortFunc(rows, func(left, right browseGroup) int {
 		if left.Kind == "all" && right.Kind != "all" {
 			return -1

@@ -170,7 +170,11 @@ func matchFiles(read func(file map[string]any) string) compareRule {
 
 // matchPath takes a photo below a folder as one of that folder.
 func matchPath(key, op, value string, lower lowerCache) entryTest {
-	folder := strings.TrimSuffix(value, "/")
+	folder := value
+	// In a "contains" the slash counts: "trips/" is not in "trips-private".
+	if op != "~" {
+		folder = strings.TrimSuffix(value, "/")
+	}
 	return matchFiles(func(file map[string]any) string {
 		path := Dirname(fileText(file, "filename"))
 		if op != "~" && strings.HasPrefix(path, folder+"/") {

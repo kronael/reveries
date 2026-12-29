@@ -73,7 +73,7 @@ value even when the parser accepts the expression. For example, only
 | `street` | Alias for `road` | Same as `road` |
 | `index` | Source index name. Equality is case-sensitive. Contains is case-insensitive | `=`, `!=`, `~` |
 | `file` | Full source filename. Equality is case-sensitive. Contains is case-insensitive | `=`, `!=`, `~` |
-| `path` | Folder of a source file, with all its folders: `path:trips` also finds `trips/day1`. Equality is case-sensitive | `=`, `!=`, `~` |
+| `path` | Folder of a source file, with all its folders: `path:trips` also finds `trips/day1`. `path:""` finds the photos in no folder. Equality is case-sensitive | `=`, `!=`, `~` |
 | `filename` | Base name of a source file. Equality is case-sensitive | `=`, `!=`, `~` |
 | `ext` | Source extension without the dot. Comparisons are case-insensitive | `=`, `!=`, `~` |
 | `filesize` | Size of any source file in bytes. Units `K`, `M`, `G`, and `T` use powers of 1024. A trailing `B` is optional | `=`, `!=`, `<`, `<=`, `>`, `>=` |

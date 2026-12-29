@@ -346,7 +346,10 @@ func (p *parser) value(colons bool) *Node {
 			p.at++
 		}
 	}
-	p.take("identifier", "value")
+	// A folder may end with its slash.
+	if p.at == first || p.tokens[p.at-1].kind != "slash" || p.peek(0) == "identifier" || p.peek(0) == "value" {
+		p.take("identifier", "value")
+	}
 	var text strings.Builder
 	for _, token := range p.tokens[first:p.at] {
 		text.WriteString(token.value)

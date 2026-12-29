@@ -23,6 +23,9 @@ func TestCompareEntryFileFieldsKeepTheirCase(t *testing.T) {
 		{"path", "=", "Vac", false},
 		{"path", "=", "Sunset.JPG", false},
 		{"path", "~", "VAC", true},
+		{"path", "=", "Vacation/", true},
+		{"path", "!=", "Vacation/", false},
+		{"path", "~", "Vacation/", false}, // or members would see "Vacation-private"
 		{"filename", "=", "Sunset.JPG", true},
 		{"file", "~", "sunset.jpg", true},
 		{"index", "~", "PHOTOS", true},
