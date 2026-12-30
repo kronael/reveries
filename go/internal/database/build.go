@@ -1113,7 +1113,9 @@ func writeEntries(ctx context.Context, writer io.Writer, options BuildOptions, c
 			}
 		}
 		if index > 0 {
-			data = append([]byte{','}, data...)
+			if _, err := io.WriteString(writer, ","); err != nil {
+				return err
+			}
 		}
 		if _, err := writer.Write(data); err != nil {
 			return err
