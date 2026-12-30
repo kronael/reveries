@@ -54,7 +54,6 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
-	gallery.storedEntries = sums
 	base, trash, err := splitTrash(entries, gallery.config.hiddenTrash())
 	if err != nil {
 		gallery.setDatabaseError(err)
@@ -71,6 +70,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.faces = faceMemory{}
 		return err
 	}
+	gallery.storedEntries = sums
 	gallery.setDatabaseError(nil)
 	return nil
 }

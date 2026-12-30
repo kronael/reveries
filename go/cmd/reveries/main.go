@@ -75,7 +75,7 @@ type Gallery struct {
 	presence    *presence.Presence
 
 	faces         faceMemory
-	storedEntries map[entrySum]*query.Entry // of the last database read
+	storedEntries map[entrySum]*query.Entry // of the served database
 	refreshMutex  sync.Mutex
 	sourceMutex   sync.Mutex
 	sidecars      chan struct{} // closed when the last write asked for has ended

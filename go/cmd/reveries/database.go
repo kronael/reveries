@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/json"
@@ -174,22 +175,57 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	}
 
 	user, _ := gallery.requestUser(request)
-	entries := make([]any, len(selected))
-	for index, entry := range selected {
-		if entries[index], err = shownEntry(entry, &user); err != nil {
-			writeError(writer, http.StatusInternalServerError, "Could not render the database")
-			return
-		}
-	}
-
-	body := server.DatabaseResponseBody(generation.header, entries, offset, limit, paginated)
-	rendered, err := json.Marshal(body)
-	if err != nil {
-		writeError(writer, http.StatusInternalServerError, "Could not render the database")
-		return
-	}
+	body := server.DatabaseResponseBody(generation.header, nil, offset, limit, paginated)
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.Header().Set("Cache-Control", "no-store, no-cache")
 	writer.WriteHeader(http.StatusOK)
-	_, _ = writer.Write(rendered)
+	if err := writeDatabaseAnswer(writer, body, selected, &user); err != nil {
+		gallery.errorf("Could not send the database: %s", err)
+		// The answer has started, so only a broken connection tells the client.
+		panic(http.ErrAbortHandler)
+	}
+}
+
+// writeDatabaseAnswer writes one entry at a time: the text of a whole library
+// does not fit in memory.
+func writeDatabaseAnswer(writer io.Writer, body *common.JSObject, entries []*query.Entry, user *userConfig) error {
+	answer := bufio.NewWriter(writer)
+	encode := func(before string, value any) error {
+		data, err := json.Marshal(value)
+		if err != nil {
+			return err
+		}
+		_, _ = answer.WriteString(before)
+		_, err = answer.Write(data)
+		return err
+	}
+	separator := "{"
+	for _, property := range body.Properties {
+		if err := encode(separator, property.Name); err != nil {
+			return err
+		}
+		separator = ","
+		if property.Name != "data" {
+			if err := encode(":", property.Value); err != nil {
+				return err
+			}
+			continue
+		}
+		_, _ = answer.WriteString(":[")
+		before := ""
+		for _, entry := range entries {
+			raw, err := shownEntry(entry, user)
+			if err != nil {
+				return err
+			}
+			if err := encode(before, raw); err != nil {
+				return err
+			}
+			before = ","
+		}
+		_, _ = answer.WriteString("]")
+	}
+	_, _ = answer.WriteString("}")
+	// Flush reports the first failed write.
+	return answer.Flush()
 }

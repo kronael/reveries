@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/export"
 	"github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 const stateEntryID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -556,6 +557,55 @@ func TestReloadKeepsTheEntriesThatDidNotChange(t *testing.T) {
 	}
 	if width := current[0].Fields["width"]; width != float64(2) {
 		t.Errorf("width = %v, want 2", width)
+	}
+}
+
+func TestFailedReloadKeepsNothingOfTheRefusedDatabase(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{json.RawMessage(`{"id":"served"}`)})
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{json.RawMessage(`{"id":"refused"}`)})
+	if err := os.WriteFile(gallery.EventsFile, []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := gallery.reload(); err == nil {
+		t.Fatal("the reload accepted damaged events")
+	}
+	for _, entry := range gallery.storedEntries {
+		if entryID(entry) != "served" {
+			t.Errorf("the entry %s stayed in memory", entryID(entry))
+		}
+	}
+}
+
+func TestDatabaseAnswerIsTheMarshalledBody(t *testing.T) {
+	raw := []json.RawMessage{
+		json.RawMessage(`{"id":"1","title":"a <b> & c","tags":["family"],"appliedEventIds":["x"],"semanticEmbedding":{"data":[0.5,1e-7]}}`),
+		json.RawMessage(`{"id":"2",  "width":1.50}`),
+	}
+	gallery := stateTestGallery(t, raw)
+	header := gallery.snapshot().header
+	for name, test := range map[string]struct {
+		path          string
+		offset, limit int
+		entries       []any
+	}{
+		"whole": {"/api/database.json", 0, 0, []any{raw[0], raw[1]}},
+		"page":  {"/api/database.json?offset=1&limit=1", 1, 1, []any{raw[1]}},
+		"empty": {"/api/database.json?offset=2&limit=1", 2, 1, []any{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			want, err := json.Marshal(server.DatabaseResponseBody(header, test.entries, test.offset, test.limit, test.limit > 0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			response := httptest.NewRecorder()
+			gallery.handleDatabase(response, httptest.NewRequest(http.MethodGet, test.path, nil))
+			if response.Code != http.StatusOK || response.Body.String() != string(want) {
+				t.Errorf("answer = %d %s, want %s", response.Code, response.Body, want)
+			}
+		})
 	}
 }
 

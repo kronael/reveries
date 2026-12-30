@@ -17,7 +17,7 @@ type Entry struct {
 	FaceGroups   map[string]int `json:"-"` // face group seed, then the face of this photo in it
 	Fields       map[string]any
 	text         json.RawMessage // the stored bytes, with a mark for each of vectors
-	vectors      [][]float64
+	vectors      []storedVector
 	metadata     *entryMetadata
 }
 
@@ -35,32 +35,38 @@ func DecodeEntry(raw json.RawMessage) (*Entry, error) {
 	entry := &Entry{Fields: fields, text: raw}
 	if embedding, ok := fields["semanticEmbedding"].(map[string]any); ok {
 		embedding["data"] = floatsOf(embedding["data"])
-		entry.cut(embedding["data"])
+		entry.cut("data", embedding["data"])
 	}
 	faces, _ := fields["faces"].([]any)
 	for _, value := range faces {
 		if face, _ := value.(map[string]any); face["descriptor"] != nil {
 			face["descriptor"] = floatsOf(face["descriptor"])
-			entry.cut(face["descriptor"])
+			entry.cut("descriptor", face["descriptor"])
 		}
 	}
 	return entry, nil
 }
 
+// storedVector is a vector and the name of its property.
+type storedVector struct {
+	name string
+	data []float64
+}
+
 // cut puts a mark in place of the text of a vector, which is most of the bytes
 // of an analysed photo. A vector written with other digits than Go writes stays
 // as text.
-func (entry *Entry) cut(value any) {
-	vector, _ := value.([]float64)
-	if len(vector) == 0 {
+func (entry *Entry) cut(name string, value any) {
+	data, _ := value.([]float64)
+	if len(data) == 0 {
 		return
 	}
-	written := vectorText(vector)
-	before, after, found := bytes.Cut(entry.text, written)
+	vector := storedVector{name: name, data: data}
+	before, after, found := bytes.Cut(entry.text, vector.text())
 	if !found {
 		return
 	}
-	entry.text = slices.Concat(before, vectorMark(len(entry.vectors)), after)
+	entry.text = slices.Concat(before, vector.mark(len(entry.vectors)), after)
 	entry.vectors = append(entry.vectors, vector)
 }
 
@@ -68,17 +74,21 @@ func (entry *Entry) cut(value any) {
 func (entry *Entry) Raw() json.RawMessage {
 	raw := entry.text
 	for index, vector := range entry.vectors {
-		raw = bytes.Replace(raw, vectorMark(index), vectorText(vector), 1)
+		raw = bytes.Replace(raw, vector.mark(index), vector.text(), 1)
 	}
 	return raw
 }
 
-func vectorMark(index int) []byte { return fmt.Appendf(nil, `"\u0000%d"`, index) }
-
-func vectorText(vector []float64) []byte {
+// text and mark start with the name, because no string in the entry can hold
+// its bare quotes.
+func (vector storedVector) text() []byte {
 	// Numbers read from JSON are finite, which is all Marshal asks of them.
-	text, _ := json.Marshal(vector)
-	return text
+	data, _ := json.Marshal(vector.data)
+	return fmt.Appendf(nil, `"%s":%s`, vector.name, data)
+}
+
+func (vector storedVector) mark(index int) []byte {
+	return fmt.Appendf(nil, `"%s":"\u0000%d"`, vector.name, index)
 }
 
 func floatsOf(value any) any {

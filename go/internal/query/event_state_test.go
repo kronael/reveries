@@ -54,7 +54,7 @@ func TestProjectEventsSharesTheVectorsOfTheEntry(t *testing.T) {
 	if string(projected[0].Raw()) != want {
 		t.Errorf("projected raw = %s, want %s", projected[0].Raw(), want)
 	}
-	if &projected[0].vectors[0][0] != &entry.vectors[0][0] {
+	if &projected[0].vectors[0].data[0] != &entry.vectors[0].data[0] {
 		t.Error("the projected entry holds its own copy of the vector")
 	}
 	if _, found := entry.Fields["appliedEventIds"]; found {

@@ -25,10 +25,12 @@ func TestDecodeEntryHoldsAVectorOnlyAsNumbers(t *testing.T) {
 		raw     string
 		vectors int
 	}{
-		"faces before the embedding": {`{"faces":[{"descriptor":[0.1234,-2]},{"x":1,"descriptor":[0.1234,-2]}],"semanticEmbedding":{"data":[0.0123,1e-7],"dimensions":2},"id":"x"}`, 3},
-		"embedding before the faces": {`{"semanticEmbedding":{"data":[0.5]},"faces":[{"descriptor":[0.25]}]}`, 2},
-		"other digits":               {`{"semanticEmbedding":{"data":[0.50, 1]}}`, 0},
-		"no numbers":                 {`{"semanticEmbedding":{"data":[]},"faces":[{"descriptor":[]}]}`, 0},
+		"faces before the embedding":  {`{"faces":[{"descriptor":[0.1234,-2]},{"x":1,"descriptor":[0.1234,-2]}],"semanticEmbedding":{"data":[0.0123,1e-7],"dimensions":2},"id":"x"}`, 3},
+		"embedding before the faces":  {`{"semanticEmbedding":{"data":[0.5]},"faces":[{"descriptor":[0.25]}]}`, 2},
+		"their text in a description": {`{"description":"[0.5] \"data\":[0.5]","semanticEmbedding":{"data":[0.5]}}`, 1},
+		"a mark in a description":     {`{"description":"\u00000","semanticEmbedding":{"data":[0.5]}}`, 1},
+		"other digits":                {`{"semanticEmbedding":{"data":[0.50, 1]}}`, 0},
+		"no numbers":                  {`{"semanticEmbedding":{"data":[]},"faces":[{"descriptor":[]}]}`, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			entry, err := DecodeEntry(json.RawMessage(test.raw))
@@ -37,6 +39,9 @@ func TestDecodeEntryHoldsAVectorOnlyAsNumbers(t *testing.T) {
 			}
 			if string(entry.Raw()) != test.raw {
 				t.Errorf("raw = %s, want %s", entry.Raw(), test.raw)
+			}
+			if !json.Valid(entry.text) {
+				t.Errorf("text = %s, not JSON", entry.text)
 			}
 			if len(entry.vectors) != test.vectors {
 				t.Errorf("%d vectors left the text %s, want %d", len(entry.vectors), entry.text, test.vectors)

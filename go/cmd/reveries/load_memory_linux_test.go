@@ -6,13 +6,28 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
 )
 
-// A gallery reads its whole database at start and again after each import.
+type countedAnswer struct {
+	header http.Header
+	size   int
+}
+
+func (answer *countedAnswer) Header() http.Header { return answer.header }
+func (answer *countedAnswer) WriteHeader(int)     {}
+func (answer *countedAnswer) Write(data []byte) (int, error) {
+	answer.size += len(data)
+	return len(data), nil
+}
+
+// A gallery reads its whole database at start and again after each import, and
+// an answer may hold all of it.
 func TestLoadMemory(t *testing.T) {
 	if os.Getenv("REVERIES_LATENCY") != "1" {
 		t.Skip("set REVERIES_LATENCY=1 to measure the memory of loading a database")
@@ -30,6 +45,11 @@ func TestLoadMemory(t *testing.T) {
 		if count := gallery.entryCount(); count != photos {
 			t.Fatalf("%d entries, want %d", count, photos)
 		}
+	}
+	answer := &countedAnswer{header: http.Header{}}
+	gallery.handleDatabase(answer, httptest.NewRequest(http.MethodGet, "/api/database.json", nil))
+	if answer.size < photos*15000 {
+		t.Fatalf("the database answer has %d bytes", answer.size)
 	}
 	var usage syscall.Rusage
 	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
