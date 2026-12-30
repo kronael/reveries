@@ -208,32 +208,31 @@ func sameDatabaseEntries(filename string, photos []*photo) (bool, map[entrySum]b
 // last thing it yields.
 func storedEntries(filename string) iter.Seq2[json.RawMessage, error] {
 	return func(yield func(json.RawMessage, error) bool) {
-		more, err := readStoredEntries(filename, func(text json.RawMessage) bool { return yield(text, nil) })
-		if more && err != nil {
+		if err := readStoredEntries(filename, func(text json.RawMessage) bool { return yield(text, nil) }); err != nil {
 			yield(nil, err)
 		}
 	}
 }
 
-func readStoredEntries(filename string, yield func(json.RawMessage) bool) (more bool, err error) {
+func readStoredEntries(filename string, yield func(json.RawMessage) bool) error {
 	file, err := os.Open(filename)
 	if err != nil {
-		return true, err
+		return err
 	}
 	defer file.Close()
 	reader, err := gzip.NewReader(file)
 	if err != nil {
-		return true, err
+		return err
 	}
 	decoder := json.NewDecoder(reader)
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
-		return true, errors.New("not an object")
+		return errors.New("not an object")
 	}
 	fileType := ""
 	for decoder.More() {
 		name, err := decoder.Token()
 		if err != nil {
-			return true, err
+			return err
 		}
 		switch name {
 		case "type":
@@ -244,39 +243,39 @@ func readStoredEntries(filename string, yield func(json.RawMessage) bool) (more 
 				break // null
 			}
 			if err != nil || token != json.Delim('[') {
-				return true, errors.New("data is not a list")
+				return errors.New("data is not a list")
 			}
 			for decoder.More() {
 				var text json.RawMessage
 				if err := decoder.Decode(&text); err != nil {
-					return true, err
+					return err
 				}
 				if !yield(text) {
-					return false, nil
+					return nil
 				}
 			}
 			if _, err := decoder.Token(); err != nil {
-				return true, err
+				return err
 			}
 		default:
 			var skipped json.RawMessage
 			err = decoder.Decode(&skipped)
 		}
 		if err != nil {
-			return true, err
+			return err
 		}
 	}
 	if _, err := decoder.Token(); err != nil {
-		return true, err
+		return err
 	}
 	// The checksum is behind the last byte of the text.
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return true, cmp.Or(err, errors.New("trailing JSON"))
+		return cmp.Or(err, errors.New("trailing JSON"))
 	}
 	if !strings.HasPrefix(fileType, "home-gallery/database@1.") {
-		return true, fmt.Errorf("incompatible database type %q", fileType)
+		return fmt.Errorf("incompatible database type %q", fileType)
 	}
-	return true, nil
+	return nil
 }
 
 type groupedIndexEntry struct {
