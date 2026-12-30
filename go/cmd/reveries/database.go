@@ -174,16 +174,27 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.Header().Set("Cache-Control", "no-store, no-cache")
 	writer.WriteHeader(http.StatusOK)
-	if err := writeDatabaseAnswer(writer, body, selected, &user); err != nil {
+	render := func(entry *query.Entry) (json.RawMessage, error) { return shownEntry(entry, &user) }
+	if request.Context().Value(withoutVectors{}) != nil {
+		render = func(entry *query.Entry) (json.RawMessage, error) {
+			raw, err := shownEntry(entry, &user)
+			if err != nil {
+				return nil, err
+			}
+			return mcpEntry(raw)
+		}
+	}
+	// The answer has started: one that breaks off is not JSON.
+	if err := writeDatabaseAnswer(writer, body, selected, render); err != nil {
 		gallery.errorf("Could not send the database: %s", err)
-		// The answer has started, so only a broken connection tells the client.
-		panic(http.ErrAbortHandler)
 	}
 }
 
 // writeDatabaseAnswer writes one entry at a time: the text of a whole library
 // does not fit in memory.
-func writeDatabaseAnswer(writer io.Writer, body *common.JSObject, entries []*query.Entry, user *userConfig) error {
+func writeDatabaseAnswer(writer io.Writer, body *common.JSObject, entries []*query.Entry,
+	render func(*query.Entry) (json.RawMessage, error),
+) error {
 	answer := bufio.NewWriter(writer)
 	encode := func(before string, value any) error {
 		data, err := json.Marshal(value)
@@ -209,7 +220,7 @@ func writeDatabaseAnswer(writer io.Writer, body *common.JSObject, entries []*que
 		_, _ = answer.WriteString(":[")
 		before := ""
 		for _, entry := range entries {
-			raw, err := shownEntry(entry, user)
+			raw, err := render(entry)
 			if err != nil {
 				return err
 			}

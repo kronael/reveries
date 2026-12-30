@@ -62,6 +62,27 @@ func TestProjectEventsSharesTheVectorsOfTheEntry(t *testing.T) {
 	}
 }
 
+func TestWithFilesSharesTheVectorsOfTheEntry(t *testing.T) {
+	entry, err := DecodeEntry(json.RawMessage(`{"id":"x","files":[{"filename":"a"},{"filename":"b"}],"semanticEmbedding":{"data":[0.5,2]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := entry.Fields["files"].([]any)
+	kept, err := entry.WithFiles(files[1:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"id":"x","files":[{"filename":"b"}],"semanticEmbedding":{"data":[0.5,2]}}`; string(kept.Raw()) != want {
+		t.Errorf("raw = %s, want %s", kept.Raw(), want)
+	}
+	if &kept.vectors[0].data[0] != &entry.vectors[0].data[0] {
+		t.Error("the copy holds its own vector")
+	}
+	if !reflect.DeepEqual(kept.Fields["files"], files[1:]) || len(entry.Fields["files"].([]any)) != 2 {
+		t.Errorf("files = %v, of the entry %v", kept.Fields["files"], entry.Fields["files"])
+	}
+}
+
 func TestProjectEventsPersistsAppliedIDWhenAnActionChangesNoTag(t *testing.T) {
 	entry, err := DecodeEntry(json.RawMessage(`{"id":"entry-1"}`))
 	if err != nil {

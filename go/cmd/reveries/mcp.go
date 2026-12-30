@@ -90,6 +90,10 @@ func addMCPTool[Input any](instance *mcp.Server, name, description string,
 		})
 }
 
+// withoutVectors marks the context of a request whose answer goes through
+// mcpEntry. The whole answer is held in memory, where the vectors do not fit.
+type withoutVectors struct{}
+
 var mcpEntryID = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
@@ -100,23 +104,16 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 		}
 		addMCPTool(instance, "search", "Search gallery entries with the gallery query language.",
 			func(ctx context.Context, input mcpSearchInput) (json.RawMessage, error) {
-				result, err := read(ctx, "/api/database.json?"+url.Values{"q": {input.Query}}.Encode())
+				result, err := read(context.WithValue(ctx, withoutVectors{}, true),
+					"/api/database.json?"+url.Values{"q": {input.Query}}.Encode())
 				if err != nil {
 					return nil, err
 				}
 				var database struct {
-					Data []json.RawMessage `json:"data"`
+					Data json.RawMessage `json:"data"`
 				}
-				if err := json.Unmarshal(result, &database); err != nil {
-					return nil, err
-				}
-				for index, entry := range database.Data {
-					database.Data[index], err = mcpEntry(entry)
-					if err != nil {
-						return nil, err
-					}
-				}
-				return json.Marshal(database.Data)
+				err = json.Unmarshal(result, &database)
+				return database.Data, err
 			})
 		addMCPTool(instance, "get_entry", "Inspect one entry without vector payloads.",
 			func(ctx context.Context, input mcpIDInput) (json.RawMessage, error) {

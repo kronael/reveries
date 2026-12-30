@@ -93,11 +93,17 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 
 // WithFiles is the entry with other files, in its fields and its raw bytes.
 func (entry *Entry) WithFiles(files []any) (*Entry, error) {
-	raw, err := entry.RawWith(map[string]any{"files": files})
+	data, err := json.Marshal(map[string]any{"files": files})
 	if err != nil {
 		return nil, err
 	}
-	return DecodeEntry(raw)
+	text, err := mergeEventFields(entry.text, data)
+	if err != nil {
+		return nil, err
+	}
+	fields := maps.Clone(entry.Fields)
+	fields["files"] = files
+	return &Entry{Fields: fields, text: text, vectors: entry.vectors}, nil
 }
 
 // RawWith is the raw entry with the fields of set and without those of drop.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,6 +51,12 @@ func TestLoadMemory(t *testing.T) {
 	gallery.handleDatabase(answer, httptest.NewRequest(http.MethodGet, "/api/database.json", nil))
 	if answer.size < photos*15000 {
 		t.Fatalf("the database answer has %d bytes", answer.size)
+	}
+	search := httptest.NewRequest(http.MethodGet, "/api/database.json", nil)
+	found := httptest.NewRecorder()
+	gallery.handleDatabase(found, search.WithContext(context.WithValue(t.Context(), withoutVectors{}, true)))
+	if size := found.Body.Len(); size < photos*300 || size > photos*3000 {
+		t.Fatalf("the search answer has %d bytes", size)
 	}
 	var usage syscall.Rusage
 	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
