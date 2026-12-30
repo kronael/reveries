@@ -20,15 +20,10 @@ import (
 // entrySum names an entry by the bytes it is stored as.
 type entrySum [sha256.Size]byte
 
-func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
-	header, entries, _, err := rereadDatabase(file, nil)
-	return header, entries, err
-}
-
-// rereadDatabase takes each entry that is stored unchanged from known, so a
+// loadDatabase takes each entry that is stored unchanged from known, so a
 // reload holds the library once and decodes only what changed. The sums it
 // returns are known to the next read.
-func rereadDatabase(file string, known map[entrySum]*query.Entry) (
+func loadDatabase(file string, known map[entrySum]*query.Entry) (
 	*common.JSObject, []*query.Entry, map[entrySum]*query.Entry, error,
 ) {
 	handle, err := os.Open(file)

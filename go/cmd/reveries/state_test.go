@@ -19,9 +19,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/export"
 	"github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 )
 
@@ -607,6 +609,11 @@ func TestDatabaseAnswerIsTheMarshalledBody(t *testing.T) {
 			}
 		})
 	}
+}
+
+func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
+	header, entries, _, err := loadDatabase(file, nil)
+	return header, entries, err
 }
 
 func mustReplaceDatabase(t *testing.T, filename string, entries []json.RawMessage) {

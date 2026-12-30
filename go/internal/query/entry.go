@@ -55,10 +55,10 @@ type storedVector struct {
 
 // cut puts a mark in place of the text of a vector, which is most of the bytes
 // of an analysed photo. A vector written with other digits than Go writes stays
-// as text.
+// as text, and so does one in an entry that may hold a mark of its own.
 func (entry *Entry) cut(name string, value any) {
 	data, _ := value.([]float64)
-	if len(data) == 0 {
+	if len(data) == 0 || len(entry.vectors) == 0 && bytes.Contains(entry.text, []byte(`"\u0000`)) {
 		return
 	}
 	vector := storedVector{name: name, data: data}

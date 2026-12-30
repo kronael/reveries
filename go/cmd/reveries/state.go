@@ -49,7 +49,7 @@ func (gallery *Gallery) reload() error {
 }
 
 func (gallery *Gallery) reloadDatabaseLocked() error {
-	header, entries, sums, err := rereadDatabase(gallery.DatabaseFile, gallery.storedEntries)
+	header, entries, sums, err := loadDatabase(gallery.DatabaseFile, gallery.storedEntries)
 	if err != nil {
 		gallery.setDatabaseError(err)
 		return err
