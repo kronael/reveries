@@ -1377,10 +1377,11 @@ without race checks. Of 100,000 synthetic entries, 10,000 have embeddings and
 face descriptors. The 95th percentile must stay within 50 ms for search and
 suggestions and 200 ms for browse, similar, semantic and slideshow requests.
 This measures repeated requests. Peak memory must fit the gallery limit.
-Two more cases hold memory: loading 12,000 analysed photos, reloading them with
-one changed and answering with all of them stays within the gallery limit, and
-building a database of 4,000 without a running server within 128 MiB. Each photo has one face. These read and write one entry at a time, and an entry
-keeps its vectors only as numbers.
+Two more cases hold memory: loading 12,000 analysed photos with a face each,
+reloading them with one changed and answering with all of them stays within the
+gallery limit, and building a database of 4,000 without a running server within
+128 MiB. These read and write one entry at a time, and an entry keeps its
+vectors only as numbers.
 The image sets `GOMEMLIMIT` to 400 MiB. Smoke tests allow 250 ms at the 95th
 percentile over twenty requests for search and suggestions.
 
