@@ -504,7 +504,7 @@ func TestCLIImportKeepsGoingPastADamagedPhoto(t *testing.T) {
 		}
 		with := 0
 		for _, entry := range entries {
-			if strings.Contains(string(entry.Raw), "image-preview-") {
+			if strings.Contains(string(entry.Raw()), "image-preview-") {
 				with++
 			}
 		}

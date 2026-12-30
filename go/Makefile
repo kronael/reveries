@@ -26,6 +26,10 @@ test-latency:
 		-run '^TestPictureQueryLatency$$' -v ./cmd/reveries
 	GOMEMLIMIT=400MiB REVERIES_LATENCY=1 $(GO) test -count=1 \
 		-run '^TestJourneyReloadLatency$$' -v ./cmd/reveries
+	GOMEMLIMIT=400MiB REVERIES_LATENCY=1 $(GO) test -count=1 \
+		-run '^TestLoadMemory$$' -v ./cmd/reveries
+	GOMEMLIMIT=400MiB REVERIES_LATENCY=1 $(GO) test -count=1 \
+		-run '^TestBuildMemory$$' -v ./internal/database
 
 test-all: test test-latency
 

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -78,7 +79,7 @@ func mcpREST(ctx context.Context, original *http.Request, routes http.Handler,
 	if !json.Valid(response.body.Bytes()) {
 		return nil, errors.New("gallery returned invalid JSON")
 	}
-	return append(json.RawMessage{}, response.body.Bytes()...), nil
+	return response.body.Bytes(), nil
 }
 
 func addMCPTool[Input any](instance *mcp.Server, name, description string,
@@ -90,6 +91,10 @@ func addMCPTool[Input any](instance *mcp.Server, name, description string,
 		})
 }
 
+// withoutVectors marks the context of a request whose answer goes through
+// mcpSearchEntry. The whole answer is held in memory, where the vectors do not fit.
+type withoutVectors struct{}
+
 var mcpEntryID = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
@@ -100,23 +105,16 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 		}
 		addMCPTool(instance, "search", "Search gallery entries with the gallery query language.",
 			func(ctx context.Context, input mcpSearchInput) (json.RawMessage, error) {
-				result, err := read(ctx, "/api/database.json?"+url.Values{"q": {input.Query}}.Encode())
+				result, err := read(context.WithValue(ctx, withoutVectors{}, true),
+					"/api/database.json?"+url.Values{"q": {input.Query}}.Encode())
 				if err != nil {
 					return nil, err
 				}
 				var database struct {
-					Data []json.RawMessage `json:"data"`
+					Data json.RawMessage `json:"data"`
 				}
-				if err := json.Unmarshal(result, &database); err != nil {
-					return nil, err
-				}
-				for index, entry := range database.Data {
-					database.Data[index], err = mcpEntry(entry)
-					if err != nil {
-						return nil, err
-					}
-				}
-				return json.Marshal(database.Data)
+				err = json.Unmarshal(result, &database)
+				return database.Data, err
 			})
 		addMCPTool(instance, "get_entry", "Inspect one entry without vector payloads.",
 			func(ctx context.Context, input mcpIDInput) (json.RawMessage, error) {
@@ -159,6 +157,34 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 		DisableLocalhostProtection:   true,
 	})
 	return http.NewCrossOriginProtection().Handler(handler)
+}
+
+// mcpSearchEntry is mcpEntry without the vectors in the faces of the vision
+// service.
+func mcpSearchEntry(raw json.RawMessage) (json.RawMessage, error) {
+	raw, err := mcpEntry(raw)
+	if err != nil {
+		return nil, err
+	}
+	var entry map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &entry); err != nil || entry["plugin"] == nil {
+		return raw, err
+	}
+	var plugin any
+	decoder := json.NewDecoder(bytes.NewReader(entry["plugin"]))
+	decoder.UseNumber()
+	if err := decoder.Decode(&plugin); err != nil {
+		return nil, err
+	}
+	for _, face := range query.PluginFaces(map[string]any{"plugin": plugin}) {
+		if face, ok := face.(map[string]any); ok {
+			delete(face, "descriptor")
+		}
+	}
+	if entry["plugin"], err = json.Marshal(plugin); err != nil {
+		return nil, err
+	}
+	return json.Marshal(entry)
 }
 
 func mcpEntry(raw json.RawMessage) (json.RawMessage, error) {

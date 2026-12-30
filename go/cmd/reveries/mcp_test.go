@@ -223,7 +223,7 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 		t.Fatal(err)
 	}
 	projected := restarted.snapshot().entries
-	if !bytes.Contains(projected[0].Raw, []byte("mcp-tag")) {
+	if !bytes.Contains(projected[0].Raw(), []byte("mcp-tag")) {
 		t.Fatal("restart lost accepted tag")
 	}
 
@@ -258,6 +258,24 @@ func TestMCPEntryOmitsEveryVectorPayload(t *testing.T) {
 	}
 	if !reflect.DeepEqual(entry["previewUrls"], []any{"files/ab/cd/preview.jpg"}) {
 		t.Errorf("previewUrls = %v", entry["previewUrls"])
+	}
+}
+
+// The search holds its whole answer in memory. The photo page keeps what the
+// vision service found.
+func TestMCPSearchLeavesOutTheVectorsOfTheVisionService(t *testing.T) {
+	const face = `{"age":1.50,"descriptor":[0.125,1e-07]}`
+	gallery := stateTestGallery(t, []json.RawMessage{json.RawMessage(
+		`{"id":"` + stateEntryID + `","files":[{"index":"b","filename":"a"}],"plugin":{"inferenceVision":{"faces":{"data":[` + face + `]}}}}`)})
+	server := startHTTPTestGallery(t, httpTestGallery{routes: gallery.routes()})
+	found := mcpTool(t, server, "", "", "search", map[string]any{"query": ""})
+	want := `[{"files":[{"index":"b","filename":"a"}],"id":"` + stateEntryID + `","plugin":{"inferenceVision":{"faces":{"data":[{"age":1.50}]}}},"previewUrls":[]}]`
+	if found.IsError || string(found.StructuredContent.Data) != want {
+		t.Errorf("search = %s, want %s", found.StructuredContent.Data, want)
+	}
+	status, _, body := httpCall(t, server.Client(), http.MethodGet, server.URL+"/api/entry/"+stateEntryID, "", nil)
+	if status != http.StatusOK || !bytes.Contains(body, []byte(face)) {
+		t.Errorf("photo = %d %s, want it to hold %s", status, body, face)
 	}
 }
 

@@ -14,7 +14,7 @@ func TestPreparedEntryPreservesFilterResults(t *testing.T) {
 	} {
 		entry := entryOf(t, raw)
 		prepared := PrepareEntry(entry)
-		if entry.metadata != nil || prepared == entry || !bytes.Equal(entry.Raw, prepared.Raw) {
+		if entry.metadata != nil || prepared == entry || !bytes.Equal(entry.Raw(), prepared.Raw()) {
 			t.Fatal("preparation changed the source entry")
 		}
 		for _, text := range []string{
@@ -48,7 +48,7 @@ func TestPreparedEntryPreservesDateComparisons(t *testing.T) {
 		for _, left := range entries {
 			for _, right := range entries {
 				if got, want := compare(PrepareEntry(left), PrepareEntry(right)), compare(left, right); got != want {
-					t.Fatalf("%s %s %s: got %v, want %v", direction, left.Raw, right.Raw, got, want)
+					t.Fatalf("%s %s %s: got %v, want %v", direction, left.Raw(), right.Raw(), got, want)
 				}
 			}
 		}

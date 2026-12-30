@@ -33,7 +33,7 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusNotFound, "entry not found")
 		return
 	}
-	entry, err := mcpEntry(entries[0].Raw)
+	entry, err := mcpEntry(entries[0].Raw())
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError, "Could not render entry")
 		return

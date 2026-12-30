@@ -4,7 +4,11 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -113,6 +117,151 @@ func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 		afterStat.Size() != beforeStat.Size() {
 		t.Fatalf("no-op build changed database persistence")
 	}
+}
+
+func TestBuildFromAnOldDatabaseEqualsABuildFromNothing(t *testing.T) {
+	root := t.TempDir()
+	photo := func(id string, day float64) galleryindex.Entry {
+		return galleryindex.Entry{
+			Filename: id + ".jpg", SHA1Sum: strings.Repeat(id, 40), IsFile: true, Size: 1,
+			MtimeMs: day * 24 * 60 * 60 * 1000,
+		}
+	}
+	old := filepath.Join(root, "old.db")
+	for step, items := range [][]galleryindex.Entry{
+		{photo("a", 5), photo("b", 4), photo("c", 3), photo("d", 2)},
+		{photo("a", 5), photo("b", 4), photo("e", 4), photo("c", 3), photo("d", 2)},
+		{photo("a", 5), photo("e", 4), photo("b", 4), photo("d", 2)},
+		{photo("a", 1), photo("e", 4), photo("b", 4), photo("d", 2)},
+		{photo("d", 2), {Filename: "copy.jpg", SHA1Sum: strings.Repeat("d", 40), IsFile: true, Size: 1}},
+		{},
+	} {
+		indexFile := filepath.Join(root, "photos.idx")
+		writeIndex(t, indexFile, items)
+		fresh := filepath.Join(root, fmt.Sprintf("fresh%d.db", step))
+		var contents [][]byte
+		for _, databaseFile := range []string{old, fresh} {
+			result, err := Build(t.Context(), BuildOptions{
+				IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: databaseFile,
+				Now: func() time.Time { return time.Unix(1, 0) },
+			})
+			if err != nil || !result.Changed {
+				t.Fatalf("step %d: result = %+v, err = %v", step, result, err)
+			}
+			contents = append(contents, readGzip(t, databaseFile))
+		}
+		if !bytes.Equal(contents[0], contents[1]) {
+			t.Errorf("step %d: from the old database\n%s\nfrom nothing\n%s", step, contents[0], contents[1])
+		}
+	}
+}
+
+func TestBuildRefusesADatabaseWithABadChecksum(t *testing.T) {
+	root := t.TempDir()
+	indexFile, _ := createIndexedMedia(t, root, "one.jpg", "one")
+	options := BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+	}
+	if _, err := Build(t.Context(), options); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := os.ReadFile(options.DatabaseFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored[len(stored)-8] ^= 1
+	if err := os.WriteFile(options.DatabaseFile, stored, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(t.Context(), options); !errors.Is(err, gzip.ErrChecksum) {
+		t.Errorf("err = %v, want %v", err, gzip.ErrChecksum)
+	}
+}
+
+// cancelAfter is canceled once its error was asked for checks times.
+type cancelAfter struct {
+	context.Context
+	checks int
+}
+
+func (after *cancelAfter) Err() error {
+	after.checks--
+	if after.checks < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+func TestWriteDatabaseLeavesTheOldFileWhenItCannotFinish(t *testing.T) {
+	root := t.TempDir()
+	indexFile, _ := createIndexedMedia(t, root, "one.jpg", "one")
+	options := BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+	}
+	if _, err := Build(t.Context(), options); err != nil {
+		t.Fatal(err)
+	}
+	before := readGzip(t, options.DatabaseFile)
+	index, _, err := galleryindex.Read(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := &photo{group: &groupedIndexEntry{item: index.Data[0]}, indexName: "photos", mediaType: "image"}
+	_, text, err := one.entry(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one.sum = sha256.Sum256(text)
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	err = writeDatabase(canceled, options, "new", []*photo{one}, map[entrySum]bool{one.sum: true})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled: err = %v", err)
+	}
+	late := &cancelAfter{Context: t.Context(), checks: 1}
+	err = writeDatabase(late, options, "new", []*photo{one}, map[entrySum]bool{one.sum: true})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled after the last entry: err = %v", err)
+	}
+	one.sum = entrySum{}
+	if err := writeDatabase(t.Context(), options, "new", []*photo{one}, nil); err == nil {
+		t.Error("an entry that changed after its sum was taken was published")
+	}
+	if after := readGzip(t, options.DatabaseFile); !bytes.Equal(after, before) {
+		t.Errorf("database = %s, want %s", after, before)
+	}
+}
+
+func writeIndex(t *testing.T, filename string, items []galleryindex.Entry) {
+	t.Helper()
+	data, err := json.Marshal(galleryindex.File{Type: galleryindex.Type, Created: "2026-01-02T03:04:05.000Z", Data: items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	_, writeErr := writer.Write(data)
+	if err := errors.Join(writeErr, writer.Close(), os.WriteFile(filename, compressed.Bytes(), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readGzip(t *testing.T, filename string) []byte {
+	t.Helper()
+	file, err := os.Open(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	reader, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 func TestBuildWritesTheDatabaseUnderTheUmask(t *testing.T) {

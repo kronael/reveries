@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/presence"
+	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 )
 
@@ -74,6 +75,7 @@ type Gallery struct {
 	presence    *presence.Presence
 
 	faces         faceMemory
+	storedEntries map[entrySum]*query.Entry // of the served database
 	refreshMutex  sync.Mutex
 	sourceMutex   sync.Mutex
 	sidecars      chan struct{} // closed when the last write asked for has ended

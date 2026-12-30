@@ -4,12 +4,16 @@ package database
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"iter"
 	"math"
 	"os"
 	"path/filepath"
@@ -57,8 +61,8 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		current = options.Now().UTC()
 	}
 	updated := common.ISOTime(current)
-	byID := map[string]*common.JSObject{}
-	order := []string{}
+	byID := map[string]*photo{}
+	photos := []*photo{}
 	for _, indexFile := range options.IndexFiles {
 		if err := ctx.Err(); err != nil {
 			return BuildResult{}, err
@@ -96,70 +100,76 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 			if mediaType == "" || mediaType == "meta" {
 				continue
 			}
-			fileValue := orderedFile(item, indexName, mediaType)
 			if existing := byID[item.SHA1Sum]; existing != nil {
-				appendFile(existing, fileValue)
+				existing.copies = append(existing.copies, orderedFile(item, indexName, mediaType))
 				for _, sidecar := range group.sidecars {
-					appendFile(existing, orderedFile(sidecar.item, indexName, mediaTypeByName(sidecar.item.Filename)))
+					existing.copies = append(existing.copies,
+						orderedFile(sidecar.item, indexName, mediaTypeByName(sidecar.item.Filename)))
 				}
 				continue
 			}
-			entryUpdated := item.Created
-			if entryUpdated == "" {
-				entryUpdated = item.Mtime
-			}
-			entry, err := mapEntry(ctx, group, indexName, mediaType, entryUpdated, options.StorageDir, options.Services)
-			if err != nil {
-				return BuildResult{}, fmt.Errorf("map %s:%s: %w", indexName, item.Filename, err)
-			}
-			byID[item.SHA1Sum] = entry
-			order = append(order, item.SHA1Sum)
+			found := &photo{group: group, indexName: indexName, mediaType: mediaType}
+			byID[item.SHA1Sum] = found
+			photos = append(photos, found)
 		}
 	}
-	entries := make([]*common.JSObject, 0, len(order))
-	for _, id := range order {
-		entry := byID[id]
-		serialized, err := common.Serialize(entry, "hash")
+	// The entries of a whole library do not fit in memory. This pass keeps the
+	// date and the sum of each. A changed database takes the unchanged entries
+	// from the old file and maps the others again.
+	for _, photo := range photos {
+		date, text, err := photo.entry(ctx, options)
 		if err != nil {
-			return BuildResult{}, fmt.Errorf("hash entry %s: %w", id, err)
+			return BuildResult{}, err
 		}
-		setProperty(entry, "hash", common.CreateHash(serialized))
-		entries = append(entries, entry)
+		photo.date, photo.sum = date, sha256.Sum256(text)
 	}
-	sort.SliceStable(entries, func(left, right int) bool {
-		return propertyString(entries[left], "date") > propertyString(entries[right], "date")
-	})
-	document := struct {
-		Type    string             `json:"type"`
-		Created string             `json:"created"`
-		Data    []*common.JSObject `json:"data"`
-	}{Type: databaseType, Created: updated, Data: entries}
-	data, err := json.Marshal(document)
-	if err != nil {
-		return BuildResult{}, err
-	}
-	previous, readErr := readCompressed(options.DatabaseFile)
-	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
-		return BuildResult{}, fmt.Errorf("read existing database: %w", readErr)
-	}
-	unchanged, err := sameDatabaseEntries(previous, entries)
+	slices.SortStableFunc(photos, func(left, right *photo) int { return strings.Compare(right.date, left.date) })
+	unchanged, stored, err := sameDatabaseEntries(options.DatabaseFile, photos)
 	if err != nil {
 		return BuildResult{}, fmt.Errorf("validate existing database: %w", err)
 	}
 	if unchanged {
-		return BuildResult{Entries: len(entries), Changed: false}, nil
+		return BuildResult{Entries: len(photos), Changed: false}, nil
 	}
-	if err := writeCompressedAtomic(options.DatabaseFile, data); err != nil {
+	if err := writeDatabase(ctx, options, updated, photos, stored); err != nil {
 		return BuildResult{}, err
 	}
-	validated, err := readCompressed(options.DatabaseFile)
+	return BuildResult{Entries: len(photos), Changed: true}, nil
+}
+
+// photo is a media file of an index and the other files with the same bytes.
+type photo struct {
+	group                *groupedIndexEntry
+	indexName, mediaType string
+	copies               []*common.JSObject
+	date                 string
+	sum                  entrySum
+}
+
+// entrySum names an entry by its text.
+type entrySum [sha256.Size]byte
+
+// entry maps the photo to its database entry and returns its date and text.
+func (photo *photo) entry(ctx context.Context, options BuildOptions) (date string, text []byte, err error) {
+	if err := ctx.Err(); err != nil {
+		return "", nil, err
+	}
+	item := photo.group.item
+	entry, err := mapEntry(ctx, photo.group, photo.indexName, photo.mediaType,
+		cmp.Or(item.Created, item.Mtime), options.StorageDir, options.Services)
 	if err != nil {
-		return BuildResult{}, fmt.Errorf("validate database publication: %w", err)
+		return "", nil, fmt.Errorf("map %s:%s: %w", photo.indexName, item.Filename, err)
 	}
-	if !bytes.Equal(validated, data) {
-		return BuildResult{}, errors.New("validate database publication: content mismatch")
+	for _, file := range photo.copies {
+		appendFile(entry, file)
 	}
-	return BuildResult{Entries: len(entries), Changed: true}, nil
+	serialized, err := common.Serialize(entry, "hash")
+	if err != nil {
+		return "", nil, fmt.Errorf("hash entry %s: %w", item.SHA1Sum, err)
+	}
+	setProperty(entry, "hash", common.CreateHash(serialized))
+	text, err = json.Marshal(entry)
+	return propertyString(entry, "date"), text, err
 }
 
 func usesJournal(indexFile string, selected []string) bool {
@@ -174,29 +184,98 @@ func usesJournal(indexFile string, selected []string) bool {
 	return false
 }
 
-func sameDatabaseEntries(previous []byte, entries []*common.JSObject) (bool, error) {
-	if len(previous) == 0 {
-		return false, nil
+// sameDatabaseEntries says whether the stored entries are those of photos, and
+// names the stored entries by their sums.
+func sameDatabaseEntries(filename string, photos []*photo) (bool, map[entrySum]bool, error) {
+	stored := map[entrySum]bool{}
+	same, count := true, 0
+	for text, err := range storedEntries(filename) {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil, nil
+		}
+		if err != nil {
+			return false, nil, err
+		}
+		sum := entrySum(sha256.Sum256(text))
+		stored[sum] = true
+		same = same && count < len(photos) && sum == photos[count].sum
+		count++
 	}
-	var document struct {
-		Type string            `json:"type"`
-		Data []json.RawMessage `json:"data"`
+	return same && count == len(photos), stored, nil
+}
+
+// storedEntries reads the entries of a database one at a time. An error is the
+// last thing it yields.
+func storedEntries(filename string) iter.Seq2[json.RawMessage, error] {
+	return func(yield func(json.RawMessage, error) bool) {
+		if err := readStoredEntries(filename, func(text json.RawMessage) bool { return yield(text, nil) }); err != nil {
+			yield(nil, err)
+		}
 	}
-	if err := json.Unmarshal(previous, &document); err != nil {
-		return false, err
-	}
-	if !strings.HasPrefix(document.Type, "home-gallery/database@1.") {
-		return false, fmt.Errorf("incompatible database type %q", document.Type)
-	}
-	want, err := json.Marshal(entries)
+}
+
+func readStoredEntries(filename string, yield func(json.RawMessage) bool) error {
+	file, err := os.Open(filename)
 	if err != nil {
-		return false, err
+		return err
 	}
-	got, err := json.Marshal(document.Data)
+	defer file.Close()
+	reader, err := gzip.NewReader(file)
 	if err != nil {
-		return false, err
+		return err
 	}
-	return bytes.Equal(got, want), nil
+	decoder := json.NewDecoder(reader)
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return errors.New("not an object")
+	}
+	fileType := ""
+	for decoder.More() {
+		name, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		switch name {
+		case "type":
+			err = decoder.Decode(&fileType)
+		case "data":
+			token, err := decoder.Token()
+			if err == nil && token == nil {
+				break // null
+			}
+			if err != nil || token != json.Delim('[') {
+				return errors.New("data is not a list")
+			}
+			for decoder.More() {
+				var text json.RawMessage
+				if err := decoder.Decode(&text); err != nil {
+					return err
+				}
+				if !yield(text) {
+					return nil
+				}
+			}
+			if _, err := decoder.Token(); err != nil {
+				return err
+			}
+		default:
+			var skipped json.RawMessage
+			err = decoder.Decode(&skipped)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if _, err := decoder.Token(); err != nil {
+		return err
+	}
+	// The checksum is behind the last byte of the text.
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return cmp.Or(err, errors.New("trailing JSON"))
+	}
+	if !strings.HasPrefix(fileType, "home-gallery/database@1.") {
+		return fmt.Errorf("incompatible database type %q", fileType)
+	}
+	return nil
 }
 
 type groupedIndexEntry struct {
@@ -957,7 +1036,10 @@ func mediaTypeByName(filename string) string {
 	}
 }
 
-func writeCompressedAtomic(filename string, data []byte) error {
+// writeDatabase writes the entries one by one and publishes the file once it
+// reads back as written.
+func writeDatabase(ctx context.Context, options BuildOptions, created string, photos []*photo, stored map[entrySum]bool) error {
+	filename := options.DatabaseFile
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 		return err
 	}
@@ -966,45 +1048,94 @@ func writeCompressedAtomic(filename string, data []byte) error {
 		return err
 	}
 	name := temporary.Name()
-	written := false
+	renamed := false
 	defer func() {
-		if !written {
+		if !renamed {
 			_ = os.Remove(name)
 		}
 	}()
-	writer := gzip.NewWriter(temporary)
-	writer.Header.OS = 3
-	_, writeErr := writer.Write(data)
-	err = errors.Join(writeErr, writer.Close(), temporary.Sync(), temporary.Close())
+	compressed := gzip.NewWriter(temporary)
+	compressed.Header.OS = 3
+	written := sha256.New()
+	writeErr := writeEntries(ctx, io.MultiWriter(compressed, written), options, created, photos, stored)
+	err = errors.Join(writeErr, compressed.Close(), temporary.Sync(), temporary.Close())
 	if err != nil {
 		return err
 	}
-	validated, err := readCompressed(name)
+	read, err := contentSum(name)
 	if err != nil {
 		return fmt.Errorf("validate database candidate: %w", err)
 	}
-	if !bytes.Equal(validated, data) {
+	if !bytes.Equal(read, written.Sum(nil)) {
 		return errors.New("validate database candidate: content mismatch")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := os.Rename(name, filename); err != nil {
 		return err
 	}
-	written = true
+	renamed = true
 	return nil
 }
 
-func readCompressed(filename string) ([]byte, error) {
+func writeEntries(ctx context.Context, writer io.Writer, options BuildOptions, created string, photos []*photo, stored map[entrySum]bool) error {
+	next, stop := iter.Pull2(storedEntries(options.DatabaseFile))
+	defer stop()
+	if _, err := fmt.Fprintf(writer, `{"type":%q,"created":%q,"data":[`, databaseType, created); err != nil {
+		return err
+	}
+	for index, photo := range photos {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var data []byte
+		// Both lists have the newest photo first. An entry that the old file has
+		// in another place is passed over and mapped again.
+		for data == nil && stored[photo.sum] {
+			text, err, more := next()
+			if err != nil || !more {
+				return cmp.Or(err, errors.New("the database changed during the build"))
+			}
+			sum := entrySum(sha256.Sum256(text))
+			delete(stored, sum)
+			if sum == photo.sum {
+				data = text
+			}
+		}
+		if data == nil {
+			var err error
+			if _, data, err = photo.entry(ctx, options); err != nil {
+				return err
+			}
+			if sha256.Sum256(data) != photo.sum {
+				return fmt.Errorf("the results of %s:%s changed during the build", photo.indexName, photo.group.item.Filename)
+			}
+		}
+		if index > 0 {
+			if _, err := io.WriteString(writer, ","); err != nil {
+				return err
+			}
+		}
+		if _, err := writer.Write(data); err != nil {
+			return err
+		}
+	}
+	_, err := io.WriteString(writer, "]}")
+	return err
+}
+
+func contentSum(filename string) ([]byte, error) {
 	file, err := os.Open(filename)
 	if err != nil {
 		return nil, err
 	}
+	defer file.Close()
 	reader, err := gzip.NewReader(file)
 	if err != nil {
-		_ = file.Close()
 		return nil, err
 	}
-	var output bytes.Buffer
-	_, copyErr := output.ReadFrom(reader)
-	err = errors.Join(copyErr, reader.Close(), file.Close())
-	return output.Bytes(), err
+	sum := sha256.New()
+	_, err = io.Copy(sum, reader)
+	return sum.Sum(nil), err
 }

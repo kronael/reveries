@@ -1196,7 +1196,8 @@ identity. It returns JSON or a tool error. Use full IDs of 40 lowercase hex digi
 
 - `search(query)` forwards `q` to the database route and returns entries in result order.
 - `get_entry(id)` uses the entry route. Missing, hidden or trashed entries fail.
-  Both read tools include relative `previewUrls` and omit vectors and face descriptors.
+  Both read tools include relative `previewUrls` and omit the vectors of the entry
+  and its `faces`. `search` also omits those of `plugin.inferenceVision`.
 - `tag(entry_ids, tag, action)` accepts `add` or `remove`. The server validates
   all IDs before sending one event. Success follows durable append and projection.
 - `plugins()` returns the HTTP service catalogue.
@@ -1377,6 +1378,12 @@ without race checks. Of 100,000 synthetic entries, 10,000 have embeddings and
 face descriptors. The 95th percentile must stay within 50 ms for search and
 suggestions and 200 ms for browse, similar, semantic and slideshow requests.
 This measures repeated requests. Peak memory must fit the gallery limit.
+Two more cases hold memory: loading 12,000 analysed photos with a face each,
+reloading them with one changed and answering with all of them stays within the
+gallery limit, and building a database of 4,000 without a running server within
+128 MiB. These read and write one entry at a time, and an entry keeps its
+vectors only as numbers. A vector whose text differs from Go's spelling, such as
+`1e-07`, also stays as text.
 The image sets `GOMEMLIMIT` to 400 MiB. Smoke tests allow 250 ms at the 95th
 percentile over twenty requests for search and suggestions.
 
