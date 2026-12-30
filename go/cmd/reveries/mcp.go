@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -91,7 +92,7 @@ func addMCPTool[Input any](instance *mcp.Server, name, description string,
 }
 
 // withoutVectors marks the context of a request whose answer goes through
-// mcpEntry. The whole answer is held in memory, where the vectors do not fit.
+// mcpSearchEntry. The whole answer is held in memory, where the vectors do not fit.
 type withoutVectors struct{}
 
 var mcpEntryID = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -158,6 +159,27 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 	return http.NewCrossOriginProtection().Handler(handler)
 }
 
+// mcpSearchEntry is mcpEntry without the vectors in the faces of the vision
+// service.
+func mcpSearchEntry(raw json.RawMessage) (json.RawMessage, error) {
+	raw, err := mcpEntry(raw)
+	if err != nil {
+		return nil, err
+	}
+	var entry map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&entry); err != nil {
+		return nil, err
+	}
+	for _, face := range query.PluginFaces(entry) {
+		if face, ok := face.(map[string]any); ok {
+			delete(face, "descriptor")
+		}
+	}
+	return json.Marshal(entry)
+}
+
 func mcpEntry(raw json.RawMessage) (json.RawMessage, error) {
 	var entry map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &entry); err != nil {
@@ -166,25 +188,31 @@ func mcpEntry(raw json.RawMessage) (json.RawMessage, error) {
 	delete(entry, "similarityHash")
 	delete(entry, "similarityEmbeddings")
 	delete(entry, "semanticEmbeddings")
-	for name, path := range map[string][]string{
-		"semanticEmbedding": {"data"},
-		"faces":             {"descriptor"},
-		"plugin":            {"inferenceVision", "faces", "data", "descriptor"},
-	} {
-		if raw, found := entry[name]; found {
-			var value any
-			decoder := json.NewDecoder(bytes.NewReader(raw))
-			decoder.UseNumber()
-			if err := decoder.Decode(&value); err != nil {
-				return nil, err
-			}
-			deletePath(value, path)
-			data, err := json.Marshal(value)
-			if err != nil {
-				return nil, err
-			}
-			entry[name] = data
+	if raw, found := entry["semanticEmbedding"]; found {
+		var embedding map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &embedding); err != nil {
+			return nil, err
 		}
+		delete(embedding, "data")
+		data, err := json.Marshal(embedding)
+		if err != nil {
+			return nil, err
+		}
+		entry["semanticEmbedding"] = data
+	}
+	if raw, found := entry["faces"]; found {
+		var faces []map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &faces); err != nil {
+			return nil, err
+		}
+		for _, face := range faces {
+			delete(face, "descriptor")
+		}
+		data, err := json.Marshal(faces)
+		if err != nil {
+			return nil, err
+		}
+		entry["faces"] = data
 	}
 	var previews []string
 	if raw, found := entry["previews"]; found {
@@ -209,21 +237,4 @@ func mcpEntry(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	entry["previewUrls"] = data
 	return json.Marshal(entry)
-}
-
-// deletePath deletes the property at the end of path, in every item of a list
-// on the way.
-func deletePath(value any, path []string) {
-	switch value := value.(type) {
-	case []any:
-		for _, item := range value {
-			deletePath(item, path)
-		}
-	case map[string]any:
-		if len(path) == 1 {
-			delete(value, path[0])
-			return
-		}
-		deletePath(value[path[0]], path[1:])
-	}
 }

@@ -261,6 +261,24 @@ func TestMCPEntryOmitsEveryVectorPayload(t *testing.T) {
 	}
 }
 
+// The search holds its whole answer in memory. The photo page keeps what the
+// vision service found.
+func TestMCPSearchLeavesOutTheVectorsOfTheVisionService(t *testing.T) {
+	const face = `{"age":1.50,"descriptor":[0.125,1e-07]}`
+	gallery := stateTestGallery(t, []json.RawMessage{json.RawMessage(
+		`{"id":"` + stateEntryID + `","plugin":{"inferenceVision":{"faces":{"data":[` + face + `]}}}}`)})
+	server := startHTTPTestGallery(t, httpTestGallery{routes: gallery.routes()})
+	found := mcpTool(t, server, "", "", "search", map[string]any{"query": ""})
+	want := `[{"id":"` + stateEntryID + `","plugin":{"inferenceVision":{"faces":{"data":[{"age":1.50}]}}},"previewUrls":[]}]`
+	if found.IsError || string(found.StructuredContent.Data) != want {
+		t.Errorf("search = %s, want %s", found.StructuredContent.Data, want)
+	}
+	status, _, body := httpCall(t, server.Client(), http.MethodGet, server.URL+"/api/entry/"+stateEntryID, "", nil)
+	if status != http.StatusOK || !bytes.Contains(body, []byte(face)) {
+		t.Errorf("photo = %d %s, want it to hold %s", status, body, face)
+	}
+}
+
 // Public proxy hosts work while cross-origin MCP writes and oversized bodies fail.
 func TestMCPHTTPBoundaries(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "server:\n  publicUrl: https://gallery.example.test/\n")

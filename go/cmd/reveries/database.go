@@ -181,7 +181,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 			if err != nil {
 				return nil, err
 			}
-			return mcpEntry(raw)
+			return mcpSearchEntry(raw)
 		}
 	}
 	// The answer has started: one that breaks off is not JSON.

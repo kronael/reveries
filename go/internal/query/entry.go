@@ -38,7 +38,7 @@ func DecodeEntry(raw json.RawMessage) (*Entry, error) {
 		entry.cut("data", embedding["data"])
 	}
 	faces, _ := fields["faces"].([]any)
-	for _, value := range slices.Concat(faces, pluginFaces(fields)) {
+	for _, value := range slices.Concat(faces, PluginFaces(fields)) {
 		if face, _ := value.(map[string]any); face["descriptor"] != nil {
 			face["descriptor"] = floatsOf(face["descriptor"])
 			entry.cut("descriptor", face["descriptor"])
@@ -47,9 +47,9 @@ func DecodeEntry(raw json.RawMessage) (*Entry, error) {
 	return entry, nil
 }
 
-// pluginFaces are the faces as the vision service found them. The database
+// PluginFaces are the faces as the vision service found them. The database
 // keeps them beside the faces of the entry, each with its descriptor.
-func pluginFaces(fields map[string]any) []any {
+func PluginFaces(fields map[string]any) []any {
 	plugin, _ := fields["plugin"].(map[string]any)
 	vision, _ := plugin["inferenceVision"].(map[string]any)
 	found, _ := vision["faces"].(map[string]any)
