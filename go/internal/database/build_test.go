@@ -178,6 +178,20 @@ func TestBuildRefusesADatabaseWithABadChecksum(t *testing.T) {
 	}
 }
 
+// cancelAfter is canceled once its error was asked for checks times.
+type cancelAfter struct {
+	context.Context
+	checks int
+}
+
+func (after *cancelAfter) Err() error {
+	after.checks--
+	if after.checks < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
 func TestWriteDatabaseLeavesTheOldFileWhenItCannotFinish(t *testing.T) {
 	root := t.TempDir()
 	indexFile, _ := createIndexedMedia(t, root, "one.jpg", "one")
@@ -203,6 +217,11 @@ func TestWriteDatabaseLeavesTheOldFileWhenItCannotFinish(t *testing.T) {
 	err = writeDatabase(canceled, options, "new", []*photo{one}, map[entrySum]bool{one.sum: true})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled: err = %v", err)
+	}
+	late := &cancelAfter{Context: t.Context(), checks: 1}
+	err = writeDatabase(late, options, "new", []*photo{one}, map[entrySum]bool{one.sum: true})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled after the last entry: err = %v", err)
 	}
 	one.sum = entrySum{}
 	if err := writeDatabase(t.Context(), options, "new", []*photo{one}, nil); err == nil {

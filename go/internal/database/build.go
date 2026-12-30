@@ -239,7 +239,11 @@ func readStoredEntries(filename string, yield func(json.RawMessage) bool) (more 
 		case "type":
 			err = decoder.Decode(&fileType)
 		case "data":
-			if token, err := decoder.Token(); err != nil || token != json.Delim('[') {
+			token, err := decoder.Token()
+			if err == nil && token == nil {
+				break // null
+			}
+			if err != nil || token != json.Delim('[') {
 				return true, errors.New("data is not a list")
 			}
 			for decoder.More() {
@@ -251,7 +255,9 @@ func readStoredEntries(filename string, yield func(json.RawMessage) bool) (more 
 					return false, nil
 				}
 			}
-			_, err = decoder.Token()
+			if _, err := decoder.Token(); err != nil {
+				return true, err
+			}
 		default:
 			var skipped json.RawMessage
 			err = decoder.Decode(&skipped)
@@ -1063,6 +1069,9 @@ func writeDatabase(ctx context.Context, options BuildOptions, created string, ph
 	}
 	if !bytes.Equal(read, written.Sum(nil)) {
 		return errors.New("validate database candidate: content mismatch")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := os.Rename(name, filename); err != nil {
 		return err
