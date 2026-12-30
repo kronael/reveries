@@ -27,7 +27,7 @@ func TestDatabaseReadsEveryVersionOne(t *testing.T) {
 		if err := errors.Join(writer.Close(), os.WriteFile(filename, stored.Bytes(), 0o600)); err != nil {
 			t.Fatal(err)
 		}
-		_, err := sameDatabaseEntries(filename, nil)
+		_, _, err := sameDatabaseEntries(filename, nil)
 		if (err == nil) != compatible {
 			t.Errorf("%s: error = %v, compatible = %v", fileType, err, compatible)
 		}

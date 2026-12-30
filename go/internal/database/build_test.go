@@ -5,6 +5,9 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -113,6 +116,75 @@ func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 		afterStat.Size() != beforeStat.Size() {
 		t.Fatalf("no-op build changed database persistence")
 	}
+}
+
+func TestBuildFromAnOldDatabaseEqualsABuildFromNothing(t *testing.T) {
+	root := t.TempDir()
+	photo := func(id string, day float64) galleryindex.Entry {
+		return galleryindex.Entry{
+			Filename: id + ".jpg", SHA1Sum: strings.Repeat(id, 40), IsFile: true, Size: 1,
+			MtimeMs: day * 24 * 60 * 60 * 1000,
+		}
+	}
+	old := filepath.Join(root, "old.db")
+	for step, items := range [][]galleryindex.Entry{
+		{photo("a", 5), photo("b", 4), photo("c", 3), photo("d", 2)},
+		{photo("a", 5), photo("b", 4), photo("e", 4), photo("c", 3), photo("d", 2)},
+		{photo("a", 5), photo("e", 4), photo("b", 4), photo("d", 2)},
+		{photo("a", 1), photo("e", 4), photo("b", 4), photo("d", 2)},
+		{photo("d", 2), {Filename: "copy.jpg", SHA1Sum: strings.Repeat("d", 40), IsFile: true, Size: 1}},
+		{},
+	} {
+		indexFile := filepath.Join(root, "photos.idx")
+		writeIndex(t, indexFile, items)
+		fresh := filepath.Join(root, fmt.Sprintf("fresh%d.db", step))
+		var contents [][]byte
+		for _, databaseFile := range []string{old, fresh} {
+			result, err := Build(t.Context(), BuildOptions{
+				IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: databaseFile,
+				Now: func() time.Time { return time.Unix(1, 0) },
+			})
+			if err != nil || !result.Changed {
+				t.Fatalf("step %d: result = %+v, err = %v", step, result, err)
+			}
+			contents = append(contents, readGzip(t, databaseFile))
+		}
+		if !bytes.Equal(contents[0], contents[1]) {
+			t.Errorf("step %d: from the old database\n%s\nfrom nothing\n%s", step, contents[0], contents[1])
+		}
+	}
+}
+
+func writeIndex(t *testing.T, filename string, items []galleryindex.Entry) {
+	t.Helper()
+	data, err := json.Marshal(galleryindex.File{Type: galleryindex.Type, Created: "2026-01-02T03:04:05.000Z", Data: items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	_, writeErr := writer.Write(data)
+	if err := errors.Join(writeErr, writer.Close(), os.WriteFile(filename, compressed.Bytes(), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readGzip(t *testing.T, filename string) []byte {
+	t.Helper()
+	file, err := os.Open(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	reader, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 func TestBuildWritesTheDatabaseUnderTheUmask(t *testing.T) {
