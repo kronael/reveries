@@ -543,7 +543,7 @@ func TestAPhotoWithACopyOutsideTrashStaysWithoutTheTrashedCopy(t *testing.T) {
 	}
 	generation := gallery.snapshot()
 	if generation.byID[aliceEntry] == nil || generation.isTrashed(aliceEntry) ||
-		generation.bySource[sourceKey("photos", "Trash/a.jpg")] != nil || strings.Contains(string(generation.byID[aliceEntry].Raw), "Trash") {
+		generation.bySource[sourceKey("photos", "Trash/a.jpg")] != nil || strings.Contains(string(generation.byID[aliceEntry].Raw()), "Trash") {
 		t.Error("the photo is not served from its live copy alone")
 	}
 	response := call{path: "/api/suggest.json", peer: loopback}.serve(gallery.routes())

@@ -374,7 +374,7 @@ func peopleRaw(t *testing.T, first int, faces ...map[string]any) []json.RawMessa
 	t.Helper()
 	var raw []json.RawMessage
 	for index, face := range faces {
-		raw = append(raw, peopleEntry(t, first+index, face).Raw)
+		raw = append(raw, peopleEntry(t, first+index, face).Raw())
 	}
 	return raw
 }
@@ -555,7 +555,7 @@ func peoplePhotos(t *testing.T, first int, width float64,
 	var raw []json.RawMessage
 	for index, value := range values {
 		raw = append(raw, peopleEntry(t, first+index,
-			peopleFace(peopleModel, value, width, width)).Raw)
+			peopleFace(peopleModel, value, width, width)).Raw())
 	}
 	return raw
 }
@@ -761,7 +761,7 @@ func TestGroupFacesSurvivesEventReloadAndRebuildsOnDatabaseReload(t *testing.T) 
 	entries := peopleEntries(t)[:3]
 	raw := make([]json.RawMessage, len(entries))
 	for index, entry := range entries {
-		raw[index] = entry.Raw
+		raw[index] = entry.Raw()
 	}
 	gallery := stateTestGallery(t, raw)
 	before := gallery.snapshot()

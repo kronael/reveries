@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 
 	"github.com/kronael/reveries/go/internal/common"
@@ -29,7 +30,7 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 			continue
 		}
 		var taggable events.Taggable
-		if err := json.Unmarshal(entry.Raw, &taggable); err != nil {
+		if err := json.Unmarshal(entry.text, &taggable); err != nil {
 			return nil, fmt.Errorf("decode event fields for entry %d: %w", index, err)
 		}
 		data, err := json.Marshal(taggable)
@@ -56,14 +57,17 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 		if bytes.Equal(data, before[position]) {
 			continue
 		}
-		raw, err := mergeEventFields(entries[index].Raw, data)
+		text, err := mergeEventFields(entries[index].text, data)
 		if err != nil {
 			return nil, fmt.Errorf("project entry %d: %w", index, err)
 		}
-		projected[index], err = DecodeEntry(raw)
-		if err != nil {
+		var changes map[string]any
+		if err := json.Unmarshal(data, &changes); err != nil {
 			return nil, fmt.Errorf("decode projected entry %d: %w", index, err)
 		}
+		fields := maps.Clone(entries[index].Fields)
+		maps.Copy(fields, changes)
+		projected[index] = &Entry{Fields: fields, text: text, vectors: entries[index].vectors}
 		if !changedSet[taggable] {
 			continue
 		}
@@ -78,11 +82,10 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 		if err != nil {
 			return nil, err
 		}
-		raw, err = mergeEventFields(raw, data)
+		projected[index].text, err = mergeEventFields(text, data)
 		if err != nil {
 			return nil, err
 		}
-		projected[index].Raw = raw
 		projected[index].Fields["hash"] = hash
 	}
 	return projected, nil
@@ -99,7 +102,7 @@ func (entry *Entry) WithFiles(files []any) (*Entry, error) {
 
 // RawWith is the raw entry with the fields of set and without those of drop.
 func (entry *Entry) RawWith(set map[string]any, drop ...string) (json.RawMessage, error) {
-	raw := entry.Raw
+	raw := entry.Raw()
 	if len(set) > 0 {
 		data, err := json.Marshal(set)
 		if err != nil {

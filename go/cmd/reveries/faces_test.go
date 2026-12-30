@@ -186,7 +186,7 @@ func TestAnOlderDatabaseGetsItsCardsAtTheNextImport(t *testing.T) {
 			if face["clearness"] = clearness; clearness == nil {
 				delete(face, "clearness")
 			}
-			raw = append(raw, peopleEntry(t, index+1, face).Raw)
+			raw = append(raw, peopleEntry(t, index+1, face).Raw())
 		}
 		return raw
 	}

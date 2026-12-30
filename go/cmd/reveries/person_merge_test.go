@@ -14,11 +14,11 @@ import (
 func TestPeopleMergeSurvivesRegroupAndUndo(t *testing.T) {
 	var raw []json.RawMessage
 	for _, entry := range peopleEntries(t)[:9] {
-		raw = append(raw, entry.Raw)
+		raw = append(raw, entry.Raw())
 	}
 	// A shared photo has one face in each group.
 	shared := peopleEntry(t, 20, peopleFace(peopleModel, 0, 0.1, 0.1), peopleFace(peopleModel, 3.8, 0.1, 0.1))
-	raw = append(raw, shared.Raw)
+	raw = append(raw, shared.Raw())
 	gallery := stateTestGallery(t, raw)
 	configure := func() {
 		gallery.config.Server.Auth = &authConfig{Public: &publicAuthConfig{Filter: text("id:0 and not id:0")}}
@@ -95,7 +95,7 @@ func TestPeopleMergeSurvivesRegroupAndUndo(t *testing.T) {
 	// Both seeds change, one seed leaves the library, and two new photos enter.
 	raw = slices.Delete(raw, 1, 2)
 	for i, v := range []float64{0.1, 3.8} {
-		raw = append(raw, peopleEntry(t, 30+i, peopleFace(peopleModel, v, .5, .5)).Raw)
+		raw = append(raw, peopleEntry(t, 30+i, peopleFace(peopleModel, v, .5, .5)).Raw())
 	}
 	mustReplaceDatabase(t, gallery.DatabaseFile, raw)
 	config := stateTestConfig(t, gallery.DatabaseFile, gallery.EventsFile)
@@ -107,16 +107,16 @@ func TestPeopleMergeSurvivesRegroupAndUndo(t *testing.T) {
 	configure()
 	checkUnion(11)
 	// Two explicit photos still form a merged card when neither has a listed group.
-	mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{raw[0], shared.Raw})
+	mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{raw[0], shared.Raw()})
 	if err := gallery.reload(); err != nil {
 		t.Fatal(err)
 	}
 	checkUnion(2)
 	// The old seed index now belongs to a different face with a different box.
 	changed := peopleEntry(t, 2, peopleFace(peopleModel, 8, .6, .6))
-	foreign := []json.RawMessage{changed.Raw}
+	foreign := []json.RawMessage{changed.Raw()}
 	for _, id := range []int{50, 51} {
-		foreign = append(foreign, peopleEntry(t, id, peopleFace(peopleModel, 8, .2, .2)).Raw)
+		foreign = append(foreign, peopleEntry(t, id, peopleFace(peopleModel, 8, .2, .2)).Raw())
 	}
 	mustReplaceDatabase(t, gallery.DatabaseFile, append(slices.Clone(raw), foreign...))
 	if err := gallery.reload(); err != nil {

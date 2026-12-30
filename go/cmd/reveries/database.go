@@ -2,6 +2,7 @@ package main
 
 import (
 	"compress/gzip"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,72 +16,100 @@ import (
 	"github.com/kronael/reveries/go/internal/server"
 )
 
+// entrySum names an entry by the bytes it is stored as.
+type entrySum [sha256.Size]byte
+
 func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
+	header, entries, _, err := rereadDatabase(file, nil)
+	return header, entries, err
+}
+
+// rereadDatabase takes each entry that is stored unchanged from known, so a
+// reload holds the library once and decodes only what changed. The sums it
+// returns are known to the next read.
+func rereadDatabase(file string, known map[entrySum]*query.Entry) (
+	*common.JSObject, []*query.Entry, map[entrySum]*query.Entry, error,
+) {
 	handle, err := os.Open(file)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open database %s: %w", file, err)
+		return nil, nil, nil, fmt.Errorf("open database %s: %w", file, err)
 	}
 	defer handle.Close()
 
 	reader, err := gzip.NewReader(handle)
 	if err != nil {
-		return nil, nil, fmt.Errorf("read database %s: %w", file, err)
+		return nil, nil, nil, fmt.Errorf("read database %s: %w", file, err)
 	}
 	defer reader.Close()
 
 	decoder := json.NewDecoder(reader)
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
-		return nil, nil, fmt.Errorf("parse database %s: not an object", file)
+		return nil, nil, nil, fmt.Errorf("parse database %s: not an object", file)
 	}
 
 	header := &common.JSObject{}
 	entries := []*query.Entry{}
+	sums := map[entrySum]*query.Entry{}
 	for decoder.More() {
 		token, err := decoder.Token()
 		if err != nil {
-			return nil, nil, fmt.Errorf("parse database %s: %w", file, err)
+			return nil, nil, nil, fmt.Errorf("parse database %s: %w", file, err)
 		}
 		name, isName := token.(string)
 		if !isName {
-			return nil, nil, fmt.Errorf("parse database %s: bad key", file)
+			return nil, nil, nil, fmt.Errorf("parse database %s: bad key", file)
 		}
 
 		if name == "data" {
-			var raw []json.RawMessage
-			if err := decoder.Decode(&raw); err != nil {
-				return nil, nil, fmt.Errorf("parse database %s data: %w", file, err)
+			token, err := decoder.Token()
+			if err == nil && token == nil {
+				continue // null
 			}
-			entries = make([]*query.Entry, len(raw))
-			for index, data := range raw {
-				entry, err := query.DecodeEntry(data)
-				if err != nil {
-					return nil, nil, fmt.Errorf(
-						"parse database %s entry %d: %w", file, index, err,
-					)
+			if err != nil || token != json.Delim('[') {
+				return nil, nil, nil, fmt.Errorf("parse database %s data: not a list", file)
+			}
+			// One entry at a time: the text of the whole list does not fit in memory.
+			for decoder.More() {
+				var raw json.RawMessage
+				if err := decoder.Decode(&raw); err != nil {
+					return nil, nil, nil, fmt.Errorf("parse database %s data: %w", file, err)
 				}
-				entries[index] = entry
+				sum := entrySum(sha256.Sum256(raw))
+				entry := known[sum]
+				if entry == nil {
+					if entry, err = query.DecodeEntry(raw); err != nil {
+						return nil, nil, nil, fmt.Errorf(
+							"parse database %s entry %d: %w", file, len(entries), err,
+						)
+					}
+				}
+				sums[sum] = entry
+				entries = append(entries, entry)
+			}
+			if _, err := decoder.Token(); err != nil {
+				return nil, nil, nil, fmt.Errorf("parse database %s data: %w", file, err)
 			}
 			continue
 		}
 
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
-			return nil, nil, fmt.Errorf("parse database %s %s: %w", file, name, err)
+			return nil, nil, nil, fmt.Errorf("parse database %s %s: %w", file, name, err)
 		}
 		header.Properties = append(
 			header.Properties, common.Property{Name: name, Value: value},
 		)
 	}
 	if token, err := decoder.Token(); err != nil || token != json.Delim('}') {
-		return nil, nil, fmt.Errorf("parse database %s: incomplete object", file)
+		return nil, nil, nil, fmt.Errorf("parse database %s: incomplete object", file)
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
 		if err == nil {
-			return nil, nil, fmt.Errorf("parse database %s: trailing JSON", file)
+			return nil, nil, nil, fmt.Errorf("parse database %s: trailing JSON", file)
 		}
-		return nil, nil, fmt.Errorf("parse database %s: %w", file, err)
+		return nil, nil, nil, fmt.Errorf("parse database %s: %w", file, err)
 	}
-	return header, entries, nil
+	return header, entries, sums, nil
 }
 
 // shownEntry is the raw entry. A limited user gets it without the tags they may
@@ -88,7 +117,7 @@ func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 // hides.
 func shownEntry(entry *query.Entry, user *userConfig) (json.RawMessage, error) {
 	if !user.isLimited() {
-		return entry.Raw, nil
+		return entry.Raw(), nil
 	}
 	tags := slices.DeleteFunc(stringValues(entry.Fields["tags"]), func(tag string) bool { return !user.canShowTag(tag) })
 	if len(tags) == 0 {

@@ -1062,7 +1062,7 @@ func TestPeopleComeAllAtOnce(t *testing.T) {
 	for person := range 60 {
 		for photo := range 3 {
 			face := peopleFace(peopleModel, float64(10*person), 0.2, 0.2)
-			raw = append(raw, peopleEntry(t, 1+3*person+photo, face).Raw)
+			raw = append(raw, peopleEntry(t, 1+3*person+photo, face).Raw())
 		}
 	}
 	var page browsePage

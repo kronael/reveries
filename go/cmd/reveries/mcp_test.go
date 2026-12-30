@@ -223,7 +223,7 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 		t.Fatal(err)
 	}
 	projected := restarted.snapshot().entries
-	if !bytes.Contains(projected[0].Raw, []byte("mcp-tag")) {
+	if !bytes.Contains(projected[0].Raw(), []byte("mcp-tag")) {
 		t.Fatal("restart lost accepted tag")
 	}
 

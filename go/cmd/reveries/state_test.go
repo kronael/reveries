@@ -175,7 +175,7 @@ func TestNamingLatency(t *testing.T) {
 		for member := range 3 {
 			entry := peopleEntry(t, group*3+member+1,
 				peopleFace(peopleModel+fmt.Sprint(group), 0, 0.2, 0.2))
-			raw = append(raw, entry.Raw)
+			raw = append(raw, entry.Raw())
 			if member == 0 {
 				source = append(source, events.Event{
 					Type: "userAction", ID: fmt.Sprintf("name-%d", group),
@@ -534,6 +534,28 @@ func assertEntryTags(
 	if !reflect.DeepEqual(entries[0]["tags"], wantTags) ||
 		!reflect.DeepEqual(entries[0]["appliedEventIds"], wantApplied) {
 		t.Fatalf("entry = %#v", entries[0])
+	}
+}
+
+func TestReloadKeepsTheEntriesThatDidNotChange(t *testing.T) {
+	gallery := newGallery(t, "")
+	gallery.DatabaseFile = filepath.Join(t.TempDir(), "database.db")
+	same, before := json.RawMessage(`{"id":"same"}`), json.RawMessage(`{"id":"other","width":1}`)
+	mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{same, before})
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	old := gallery.snapshot().baseEntries
+	mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{json.RawMessage(`{"id":"other","width":2}`), same})
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	current := gallery.snapshot().baseEntries
+	if len(current) != 2 || current[1] != old[0] {
+		t.Error("the unchanged entry was decoded again")
+	}
+	if width := current[0].Fields["width"]; width != float64(2) {
+		t.Errorf("width = %v, want 2", width)
 	}
 }
 

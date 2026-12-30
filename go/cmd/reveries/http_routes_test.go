@@ -86,7 +86,7 @@ func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
 			`"files":[{"index":"photos","filename":"2025-02-22 Camera Roll/DJI_0035.JPG"}]}`),
 	}
 	for _, entry := range fixtureEntries {
-		entries = append(entries, entry.Raw)
+		entries = append(entries, entry.Raw())
 	}
 	database := filepath.Join(t.TempDir(), "database.db")
 	if err := replaceDatabase(database, entries); err != nil {

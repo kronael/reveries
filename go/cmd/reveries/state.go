@@ -49,11 +49,12 @@ func (gallery *Gallery) reload() error {
 }
 
 func (gallery *Gallery) reloadDatabaseLocked() error {
-	header, entries, err := readDatabase(gallery.DatabaseFile)
+	header, entries, sums, err := rereadDatabase(gallery.DatabaseFile, gallery.storedEntries)
 	if err != nil {
 		gallery.setDatabaseError(err)
 		return err
 	}
+	gallery.storedEntries = sums
 	base, trash, err := splitTrash(entries, gallery.config.hiddenTrash())
 	if err != nil {
 		gallery.setDatabaseError(err)
@@ -237,7 +238,7 @@ func (gallery *Gallery) writeSidecars(targets []string) {
 		if !wanted[entryID(entry)] {
 			continue
 		}
-		if err := galleryexport.WriteEntry(roots, entry.Raw, generation.events, ""); err != nil {
+		if err := galleryexport.WriteEntry(roots, entry.Raw(), generation.events, ""); err != nil {
 			gallery.errorf("write sidecar of %s: %v", entryID(entry), err)
 		}
 	}
