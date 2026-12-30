@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -152,6 +153,63 @@ func TestBuildFromAnOldDatabaseEqualsABuildFromNothing(t *testing.T) {
 		if !bytes.Equal(contents[0], contents[1]) {
 			t.Errorf("step %d: from the old database\n%s\nfrom nothing\n%s", step, contents[0], contents[1])
 		}
+	}
+}
+
+func TestBuildRefusesADatabaseWithABadChecksum(t *testing.T) {
+	root := t.TempDir()
+	indexFile, _ := createIndexedMedia(t, root, "one.jpg", "one")
+	options := BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+	}
+	if _, err := Build(t.Context(), options); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := os.ReadFile(options.DatabaseFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored[len(stored)-8] ^= 1
+	if err := os.WriteFile(options.DatabaseFile, stored, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(t.Context(), options); !errors.Is(err, gzip.ErrChecksum) {
+		t.Errorf("err = %v, want %v", err, gzip.ErrChecksum)
+	}
+}
+
+func TestWriteDatabaseLeavesTheOldFileWhenItCannotFinish(t *testing.T) {
+	root := t.TempDir()
+	indexFile, _ := createIndexedMedia(t, root, "one.jpg", "one")
+	options := BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+	}
+	if _, err := Build(t.Context(), options); err != nil {
+		t.Fatal(err)
+	}
+	before := readGzip(t, options.DatabaseFile)
+	index, _, err := galleryindex.Read(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := &photo{group: &groupedIndexEntry{item: index.Data[0]}, indexName: "photos", mediaType: "image"}
+	_, text, err := one.entry(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one.sum = sha256.Sum256(text)
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	err = writeDatabase(canceled, options, "new", []*photo{one}, map[entrySum]bool{one.sum: true})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled: err = %v", err)
+	}
+	one.sum = entrySum{}
+	if err := writeDatabase(t.Context(), options, "new", []*photo{one}, nil); err == nil {
+		t.Error("an entry that changed after its sum was taken was published")
+	}
+	if after := readGzip(t, options.DatabaseFile); !bytes.Equal(after, before) {
+		t.Errorf("database = %s, want %s", after, before)
 	}
 }
 

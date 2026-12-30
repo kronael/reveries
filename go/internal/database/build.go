@@ -263,6 +263,10 @@ func readStoredEntries(filename string, yield func(json.RawMessage) bool) (more 
 	if _, err := decoder.Token(); err != nil {
 		return true, err
 	}
+	// The checksum is behind the last byte of the text.
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return true, cmp.Or(err, errors.New("trailing JSON"))
+	}
 	if !strings.HasPrefix(fileType, "home-gallery/database@1.") {
 		return true, fmt.Errorf("incompatible database type %q", fileType)
 	}
@@ -1074,6 +1078,9 @@ func writeEntries(ctx context.Context, writer io.Writer, options BuildOptions, c
 		return err
 	}
 	for index, photo := range photos {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		var data []byte
 		// Both lists have the newest photo first. An entry that the old file has
 		// in another place is passed over and mapped again.
@@ -1092,6 +1099,9 @@ func writeEntries(ctx context.Context, writer io.Writer, options BuildOptions, c
 			var err error
 			if _, data, err = photo.entry(ctx, options); err != nil {
 				return err
+			}
+			if sha256.Sum256(data) != photo.sum {
+				return fmt.Errorf("the results of %s:%s changed during the build", photo.indexName, photo.group.item.Filename)
 			}
 		}
 		if index > 0 {
