@@ -203,17 +203,19 @@ than the adapters, is not checked.
 ### RV259 — A very large library needs more than 512 MiB (2026-12-26)
 
 Every photo keeps its entry, its embedding and its face vectors in memory as
-64-bit numbers.
+64-bit numbers. An import holds every entry a second time while it builds.
 
 - **Severity:** low until a library nears the size
 - **Scope:** server memory
-- **Affected:** libraries above about 13,000 fully analysed photos; estimated from
-  about 38.7 KiB per photo with vectors and 15.4 KiB without, on a desktop
-- **Source:** `go/internal/query/vectors.go`, `go/cmd/reveries/database.go`
-- **Measured:** synthetic libraries only; import, reload and restart on a
-  Raspberry Pi 5 are not measured
+- **Affected:** libraries above about 16,000 fully analysed photos; estimated from
+  about 14 KiB per photo with vectors and 5 KiB without, and about 10 KiB more
+  per photo during an import
+- **Source:** `go/internal/query/vectors.go`, `go/internal/database/build.go`
+- **Measured:** synthetic libraries under a 512 MiB limit on a desktop: 24,000
+  analysed photos and 50,000 without vectors start. Import on top of a loaded
+  library that large, and a Raspberry Pi 5, are not measured
 - **Status:** deferred, long-term technical debt. Pay it when the gallery passes
-  8,000 photos.
+  12,000 analysed photos.
 - **Fix:** Keep the vectors as 8-bit numbers in one flat file that can be made
   again from the database, about 79 MB for 100,000 photos, and read it in blocks.
 

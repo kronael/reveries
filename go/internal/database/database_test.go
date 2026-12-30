@@ -1,6 +1,13 @@
 package database
 
-import "testing"
+import (
+	"bytes"
+	"compress/gzip"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestDatabaseReadsEveryVersionOne(t *testing.T) {
 	if databaseType != "home-gallery/database@1.3.0" {
@@ -11,7 +18,16 @@ func TestDatabaseReadsEveryVersionOne(t *testing.T) {
 		"home-gallery/database@2.0.0": false,
 		"home-gallery/events@1.0":     false,
 	} {
-		_, err := sameDatabaseEntries([]byte(`{"type":"`+fileType+`","data":[]}`), nil)
+		filename := filepath.Join(t.TempDir(), "database.db")
+		var stored bytes.Buffer
+		writer := gzip.NewWriter(&stored)
+		if _, err := writer.Write([]byte(`{"type":"` + fileType + `","data":[]}`)); err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(writer.Close(), os.WriteFile(filename, stored.Bytes(), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		_, err := sameDatabaseEntries(filename, nil)
 		if (err == nil) != compatible {
 			t.Errorf("%s: error = %v, compatible = %v", fileType, err, compatible)
 		}

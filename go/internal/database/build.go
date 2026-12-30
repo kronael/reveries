@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -129,35 +131,15 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	sort.SliceStable(entries, func(left, right int) bool {
 		return propertyString(entries[left], "date") > propertyString(entries[right], "date")
 	})
-	document := struct {
-		Type    string             `json:"type"`
-		Created string             `json:"created"`
-		Data    []*common.JSObject `json:"data"`
-	}{Type: databaseType, Created: updated, Data: entries}
-	data, err := json.Marshal(document)
-	if err != nil {
-		return BuildResult{}, err
-	}
-	previous, readErr := readCompressed(options.DatabaseFile)
-	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
-		return BuildResult{}, fmt.Errorf("read existing database: %w", readErr)
-	}
-	unchanged, err := sameDatabaseEntries(previous, entries)
+	unchanged, err := sameDatabaseEntries(options.DatabaseFile, entries)
 	if err != nil {
 		return BuildResult{}, fmt.Errorf("validate existing database: %w", err)
 	}
 	if unchanged {
 		return BuildResult{Entries: len(entries), Changed: false}, nil
 	}
-	if err := writeCompressedAtomic(options.DatabaseFile, data); err != nil {
+	if err := writeDatabase(options.DatabaseFile, updated, entries); err != nil {
 		return BuildResult{}, err
-	}
-	validated, err := readCompressed(options.DatabaseFile)
-	if err != nil {
-		return BuildResult{}, fmt.Errorf("validate database publication: %w", err)
-	}
-	if !bytes.Equal(validated, data) {
-		return BuildResult{}, errors.New("validate database publication: content mismatch")
 	}
 	return BuildResult{Entries: len(entries), Changed: true}, nil
 }
@@ -174,29 +156,67 @@ func usesJournal(indexFile string, selected []string) bool {
 	return false
 }
 
-func sameDatabaseEntries(previous []byte, entries []*common.JSObject) (bool, error) {
-	if len(previous) == 0 {
+// sameDatabaseEntries reads one stored entry at a time: the text of a whole
+// library does not fit in memory.
+func sameDatabaseEntries(filename string, entries []*common.JSObject) (bool, error) {
+	file, err := os.Open(filename)
+	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
-	var document struct {
-		Type string            `json:"type"`
-		Data []json.RawMessage `json:"data"`
-	}
-	if err := json.Unmarshal(previous, &document); err != nil {
-		return false, err
-	}
-	if !strings.HasPrefix(document.Type, "home-gallery/database@1.") {
-		return false, fmt.Errorf("incompatible database type %q", document.Type)
-	}
-	want, err := json.Marshal(entries)
 	if err != nil {
 		return false, err
 	}
-	got, err := json.Marshal(document.Data)
+	defer file.Close()
+	reader, err := gzip.NewReader(file)
 	if err != nil {
 		return false, err
 	}
-	return bytes.Equal(got, want), nil
+	decoder := json.NewDecoder(reader)
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return false, errors.New("not an object")
+	}
+	fileType, same, count := "", true, 0
+	for decoder.More() {
+		name, err := decoder.Token()
+		if err != nil {
+			return false, err
+		}
+		switch name {
+		case "type":
+			err = decoder.Decode(&fileType)
+		case "data":
+			if token, err := decoder.Token(); err != nil || token != json.Delim('[') {
+				return false, errors.New("data is not a list")
+			}
+			for ; decoder.More(); count++ {
+				var stored json.RawMessage
+				if err := decoder.Decode(&stored); err != nil {
+					return false, err
+				}
+				if same = same && count < len(entries); same {
+					entry, err := json.Marshal(entries[count])
+					if err != nil {
+						return false, err
+					}
+					same = bytes.Equal(stored, entry)
+				}
+			}
+			_, err = decoder.Token()
+		default:
+			var skipped json.RawMessage
+			err = decoder.Decode(&skipped)
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	if _, err := decoder.Token(); err != nil {
+		return false, err
+	}
+	if !strings.HasPrefix(fileType, "home-gallery/database@1.") {
+		return false, fmt.Errorf("incompatible database type %q", fileType)
+	}
+	return same && count == len(entries), nil
 }
 
 type groupedIndexEntry struct {
@@ -957,7 +977,9 @@ func mediaTypeByName(filename string) string {
 	}
 }
 
-func writeCompressedAtomic(filename string, data []byte) error {
+// writeDatabase writes the entries one by one and publishes the file once it
+// reads back as written.
+func writeDatabase(filename, created string, entries []*common.JSObject) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 		return err
 	}
@@ -966,45 +988,65 @@ func writeCompressedAtomic(filename string, data []byte) error {
 		return err
 	}
 	name := temporary.Name()
-	written := false
+	renamed := false
 	defer func() {
-		if !written {
+		if !renamed {
 			_ = os.Remove(name)
 		}
 	}()
-	writer := gzip.NewWriter(temporary)
-	writer.Header.OS = 3
-	_, writeErr := writer.Write(data)
-	err = errors.Join(writeErr, writer.Close(), temporary.Sync(), temporary.Close())
+	compressed := gzip.NewWriter(temporary)
+	compressed.Header.OS = 3
+	written := sha256.New()
+	writeErr := writeEntries(io.MultiWriter(compressed, written), created, entries)
+	err = errors.Join(writeErr, compressed.Close(), temporary.Sync(), temporary.Close())
 	if err != nil {
 		return err
 	}
-	validated, err := readCompressed(name)
+	read, err := contentSum(name)
 	if err != nil {
 		return fmt.Errorf("validate database candidate: %w", err)
 	}
-	if !bytes.Equal(validated, data) {
+	if !bytes.Equal(read, written.Sum(nil)) {
 		return errors.New("validate database candidate: content mismatch")
 	}
 	if err := os.Rename(name, filename); err != nil {
 		return err
 	}
-	written = true
+	renamed = true
 	return nil
 }
 
-func readCompressed(filename string) ([]byte, error) {
+func writeEntries(writer io.Writer, created string, entries []*common.JSObject) error {
+	if _, err := fmt.Fprintf(writer, `{"type":%q,"created":%q,"data":[`, databaseType, created); err != nil {
+		return err
+	}
+	for index, entry := range entries {
+		data, err := json.Marshal(entry)
+		if err != nil {
+			return err
+		}
+		if index > 0 {
+			data = append([]byte{','}, data...)
+		}
+		if _, err := writer.Write(data); err != nil {
+			return err
+		}
+	}
+	_, err := io.WriteString(writer, "]}")
+	return err
+}
+
+func contentSum(filename string) ([]byte, error) {
 	file, err := os.Open(filename)
 	if err != nil {
 		return nil, err
 	}
+	defer file.Close()
 	reader, err := gzip.NewReader(file)
 	if err != nil {
-		_ = file.Close()
 		return nil, err
 	}
-	var output bytes.Buffer
-	_, copyErr := output.ReadFrom(reader)
-	err = errors.Join(copyErr, reader.Close(), file.Close())
-	return output.Bytes(), err
+	sum := sha256.New()
+	_, err = io.Copy(sum, reader)
+	return sum.Sum(nil), err
 }
