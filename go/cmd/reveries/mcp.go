@@ -78,7 +78,7 @@ func mcpREST(ctx context.Context, original *http.Request, routes http.Handler,
 	if !json.Valid(response.body.Bytes()) {
 		return nil, errors.New("gallery returned invalid JSON")
 	}
-	return append(json.RawMessage{}, response.body.Bytes()...), nil
+	return response.body.Bytes(), nil
 }
 
 func addMCPTool[Input any](instance *mcp.Server, name, description string,
@@ -166,31 +166,25 @@ func mcpEntry(raw json.RawMessage) (json.RawMessage, error) {
 	delete(entry, "similarityHash")
 	delete(entry, "similarityEmbeddings")
 	delete(entry, "semanticEmbeddings")
-	if raw, found := entry["semanticEmbedding"]; found {
-		var embedding map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &embedding); err != nil {
-			return nil, err
+	for name, path := range map[string][]string{
+		"semanticEmbedding": {"data"},
+		"faces":             {"descriptor"},
+		"plugin":            {"inferenceVision", "faces", "data", "descriptor"},
+	} {
+		if raw, found := entry[name]; found {
+			var value any
+			decoder := json.NewDecoder(bytes.NewReader(raw))
+			decoder.UseNumber()
+			if err := decoder.Decode(&value); err != nil {
+				return nil, err
+			}
+			deletePath(value, path)
+			data, err := json.Marshal(value)
+			if err != nil {
+				return nil, err
+			}
+			entry[name] = data
 		}
-		delete(embedding, "data")
-		data, err := json.Marshal(embedding)
-		if err != nil {
-			return nil, err
-		}
-		entry["semanticEmbedding"] = data
-	}
-	if raw, found := entry["faces"]; found {
-		var faces []map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &faces); err != nil {
-			return nil, err
-		}
-		for _, face := range faces {
-			delete(face, "descriptor")
-		}
-		data, err := json.Marshal(faces)
-		if err != nil {
-			return nil, err
-		}
-		entry["faces"] = data
 	}
 	var previews []string
 	if raw, found := entry["previews"]; found {
@@ -215,4 +209,21 @@ func mcpEntry(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	entry["previewUrls"] = data
 	return json.Marshal(entry)
+}
+
+// deletePath deletes the property at the end of path, in every item of a list
+// on the way.
+func deletePath(value any, path []string) {
+	switch value := value.(type) {
+	case []any:
+		for _, item := range value {
+			deletePath(item, path)
+		}
+	case map[string]any:
+		if len(path) == 1 {
+			delete(value, path[0])
+			return
+		}
+		deletePath(value[path[0]], path[1:])
+	}
 }

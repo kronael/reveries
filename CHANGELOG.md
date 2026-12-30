@@ -178,7 +178,7 @@ The gallery reports the problem and stops for any of the following.
 
 - A library of 12,000 analysed photos starts within the 512 MiB of the gallery
   container, where the system killed it before. An import builds the database
-  photo by photo, and a reload decodes only the photos that changed.
+  photo by photo, and a reload keeps the photos that did not change.
 - A refused or failed move into Trash leaves every photo in its folder, also
   when the selection spans several folders.
 - Search ranks names, tags, folders, dates and pictures by relevance.

@@ -68,8 +68,8 @@ func TestLoadMemory(t *testing.T) {
 	}
 }
 
-// writeAnalysedPhotos writes photos with an embedding and a face each. Only the
-// first photo has the city.
+// writeAnalysedPhotos writes photos with an embedding and a face each, which the
+// database holds twice. Only the first photo has the city.
 func writeAnalysedPhotos(filename string, photos int, city string) error {
 	file, err := os.Create(filename)
 	if err != nil {
@@ -88,6 +88,10 @@ func writeAnalysedPhotos(filename string, photos int, city string) error {
 		for dimension := range descriptor {
 			descriptor[dimension] = float64((index*13+dimension*7)%2003-1001) / 10000
 		}
+		found := make([]float64, len(descriptor))
+		for dimension := range found {
+			found[dimension] = float64(float32((index*13+dimension*7)%2003-1001) / 9973)
+		}
 		fields := map[string]any{
 			"id": fmt.Sprintf("%040x", index+1), "type": "image", "date": "2026-01-02T03:04:05.000Z",
 			"width": 4032, "height": 3024,
@@ -96,6 +100,9 @@ func writeAnalysedPhotos(filename string, photos int, city string) error {
 				"schema": 1, "model": "siglip", "version": "test",
 				"encoding": "float32", "dimensions": 768, "data": embedding,
 			},
+			"plugin": map[string]any{"inferenceVision": map[string]any{"faces": map[string]any{
+				"descriptorModel": peopleModel, "data": []map[string]any{{"descriptor": found}},
+			}}},
 			"faces": []map[string]any{{
 				"descriptorModel": peopleModel, "descriptor": descriptor,
 				"x": 0.4, "y": 0.4, "width": 0.1, "height": 0.1,

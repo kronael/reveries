@@ -1,5 +1,17 @@
 ## Open
 
+### RV278 — The database holds every face twice (2026-12-30)
+
+`faces` has each face with its descriptor, and `plugin.inferenceVision.faces.data`
+has the same faces as the vision service found them. Nothing in the gallery reads
+the second list. It costs about 1 KiB of memory and 2.5 KB of file per face.
+Proposal: drop the `data` field of the faces capability in
+`inference-api/services.py`. That changes what `database.db` and
+`/api/database.json` hold, so the owner decides.
+
+- **Severity:** low
+- **Status:** open
+
 ### RV277 — A copy of a photo in a second folder shows that folder's name to a guest (2026-12-29)
 
 A guest with `path:20240518_our-trip` gets a photo with all its files. When a
@@ -207,15 +219,16 @@ Every photo keeps its entry, its embedding and its face vectors in memory as
 
 - **Severity:** low until a library nears the size
 - **Scope:** server memory
-- **Affected:** libraries above about 25,000 fully analysed photos; estimated from
-  about 14 KiB per photo with vectors and 5 KiB without
+- **Affected:** libraries above about 20,000 fully analysed photos; estimated from
+  about 14 KiB per photo with one face, 21 KiB with three and 5 KiB without
+  vectors
 - **Source:** `go/internal/query/vectors.go`
-- **Measured:** synthetic libraries on a desktop: 25,000 analysed photos load
-  and reload within 406 MiB, 50,000 without vectors start within 512 MiB. An
-  import on top of a loaded library that large, and a Raspberry Pi 5, are not
-  measured
+- **Measured:** synthetic libraries on a desktop: 20,000 photos with one face
+  load, reload and go into one answer within 406 MiB, 50,000 without vectors
+  start within 512 MiB. An import on top of a loaded library that large, and a
+  Raspberry Pi 5, are not measured
 - **Status:** deferred, long-term technical debt. Pay it when the gallery passes
-  20,000 analysed photos.
+  15,000 analysed photos.
 - **Fix:** Keep the vectors as 8-bit numbers in one flat file that can be made
   again from the database, about 79 MB for 100,000 photos, and read it in blocks.
 
