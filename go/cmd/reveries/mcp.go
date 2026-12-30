@@ -166,16 +166,23 @@ func mcpSearchEntry(raw json.RawMessage) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	var entry map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(raw))
+	var entry map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &entry); err != nil || entry["plugin"] == nil {
+		return raw, err
+	}
+	var plugin any
+	decoder := json.NewDecoder(bytes.NewReader(entry["plugin"]))
 	decoder.UseNumber()
-	if err := decoder.Decode(&entry); err != nil {
+	if err := decoder.Decode(&plugin); err != nil {
 		return nil, err
 	}
-	for _, face := range query.PluginFaces(entry) {
+	for _, face := range query.PluginFaces(map[string]any{"plugin": plugin}) {
 		if face, ok := face.(map[string]any); ok {
 			delete(face, "descriptor")
 		}
+	}
+	if entry["plugin"], err = json.Marshal(plugin); err != nil {
+		return nil, err
 	}
 	return json.Marshal(entry)
 }

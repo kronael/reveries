@@ -266,10 +266,10 @@ func TestMCPEntryOmitsEveryVectorPayload(t *testing.T) {
 func TestMCPSearchLeavesOutTheVectorsOfTheVisionService(t *testing.T) {
 	const face = `{"age":1.50,"descriptor":[0.125,1e-07]}`
 	gallery := stateTestGallery(t, []json.RawMessage{json.RawMessage(
-		`{"id":"` + stateEntryID + `","plugin":{"inferenceVision":{"faces":{"data":[` + face + `]}}}}`)})
+		`{"id":"` + stateEntryID + `","files":[{"index":"b","filename":"a"}],"plugin":{"inferenceVision":{"faces":{"data":[` + face + `]}}}}`)})
 	server := startHTTPTestGallery(t, httpTestGallery{routes: gallery.routes()})
 	found := mcpTool(t, server, "", "", "search", map[string]any{"query": ""})
-	want := `[{"id":"` + stateEntryID + `","plugin":{"inferenceVision":{"faces":{"data":[{"age":1.50}]}}},"previewUrls":[]}]`
+	want := `[{"files":[{"index":"b","filename":"a"}],"id":"` + stateEntryID + `","plugin":{"inferenceVision":{"faces":{"data":[{"age":1.50}]}}},"previewUrls":[]}]`
 	if found.IsError || string(found.StructuredContent.Data) != want {
 		t.Errorf("search = %s, want %s", found.StructuredContent.Data, want)
 	}

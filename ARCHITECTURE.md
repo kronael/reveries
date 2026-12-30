@@ -1196,7 +1196,8 @@ identity. It returns JSON or a tool error. Use full IDs of 40 lowercase hex digi
 
 - `search(query)` forwards `q` to the database route and returns entries in result order.
 - `get_entry(id)` uses the entry route. Missing, hidden or trashed entries fail.
-  Both read tools include relative `previewUrls` and omit vectors and face descriptors.
+  Both read tools include relative `previewUrls` and omit the vectors of the entry
+  and its `faces`. `search` also omits those of `plugin.inferenceVision`.
 - `tag(entry_ids, tag, action)` accepts `add` or `remove`. The server validates
   all IDs before sending one event. Success follows durable append and projection.
 - `plugins()` returns the HTTP service catalogue.
