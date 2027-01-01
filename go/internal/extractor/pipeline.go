@@ -52,8 +52,8 @@ func (OSCommandRunner) Run(ctx context.Context, name string, arguments ...string
 	if err := command.Start(); err != nil {
 		return nil, fmt.Errorf("run %s: %w", name, err)
 	}
-	// Short of memory, the kernel stops the tool and never the gallery. Another
-	// system than Linux has no such file.
+	// Short of memory, the kernel stops the process with the highest score first.
+	// Another system than Linux has no such file.
 	_ = os.WriteFile(fmt.Sprintf("/proc/%d/oom_score_adj", command.Process.Pid), []byte("1000"), 0)
 	if err := command.Wait(); err != nil {
 		message := strings.TrimSpace(stderr.String())
@@ -118,7 +118,7 @@ func isDamaged(err error) bool {
 		return false
 	}
 	var exit *exec.ExitError
-	return errors.Is(err, errUnusable) || errors.As(err, &exit)
+	return errors.Is(err, errUnusable) || errors.Is(err, context.DeadlineExceeded) || errors.As(err, &exit)
 }
 
 // PipelineResult summarizes a completed extraction attempt.
@@ -216,18 +216,47 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	return result, err
 }
 
-// memoryLimit is GOMEMLIMIT.
-var memoryLimit = debug.SetMemoryLimit(-1)
+// A tool that was too slow or that the kernel stopped for memory runs again once
+// the people who needed the machine are done.
+const extractTries = 3
 
-// lendMemory halves the memory limit of the gallery until the returned function
-// is called: the media tools run in the same container.
-func lendMemory() func() {
-	if memoryLimit == math.MaxInt64 {
-		return func() {}
+var (
+	extractPause = time.Minute
+	memoryLimit  = debug.SetMemoryLimit(-1) // GOMEMLIMIT
+	memoryLent   sync.Mutex
+)
+
+// extractInMemory runs extract, which may be repeated, until no tool in it was
+// stopped. The artifacts of an earlier try stay.
+func extractInMemory(ctx context.Context, extract func() error) error {
+	for try := 1; ; try++ {
+		err := lendMemory(extract)
+		var exit *exec.ExitError
+		isStopped := errors.As(err, &exit) && exit.ExitCode() < 0
+		isSlow := errors.Is(err, context.DeadlineExceeded)
+		if !isStopped && !isSlow || try == extractTries {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(extractPause):
+		}
 	}
+}
+
+// lendMemory halves the memory limit of the gallery while extract runs: its
+// tools run in the same container. Under a limit, one file is converted at a time.
+func lendMemory(extract func() error) error {
+	if memoryLimit == math.MaxInt64 {
+		return extract()
+	}
+	memoryLent.Lock()
+	defer memoryLent.Unlock()
 	debug.SetMemoryLimit(memoryLimit / 2)
+	defer debug.SetMemoryLimit(memoryLimit)
 	debug.FreeOSMemory()
-	return func() { debug.SetMemoryLimit(memoryLimit) }
+	return extract()
 }
 
 func setPipelineDefaults(options *PipelineOptions) {
@@ -385,15 +414,13 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 	if mediaType == "meta" {
 		return entry, nil
 	}
-	returnMemory := lendMemory()
-	stage := "image"
-	if mediaType == "video" {
-		stage, err = "video", extractVideo(ctx, options, source, &entry)
-	} else {
-		err = extractImage(ctx, options, source, job.jpeg, mediaType, &entry)
+	stage, extract := "image", func() error {
+		return extractImage(ctx, options, source, job.jpeg, mediaType, &entry)
 	}
-	returnMemory()
-	if err != nil {
+	if mediaType == "video" {
+		stage, extract = "video", func() error { return extractVideo(ctx, options, source, &entry) }
+	}
+	if err := extractInMemory(ctx, extract); err != nil {
 		return fail(stage, err)
 	}
 	if err := extractVibrant(ctx, options, &entry); err != nil {
@@ -607,7 +634,7 @@ func renderJPEG(ctx context.Context, options PipelineOptions, source string, siz
 func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
 	geometry := fmt.Sprintf("%dx%d", size, size)
 	return renderFile(
-		ctx, options, ".jpg", "convert", "-limit", "memory", "64MiB", "-limit", "map", "0", source+"[0]", "-auto-orient",
+		ctx, options, ".jpg", "convert", "-limit", "memory", "192MiB", "-limit", "map", "0", source+"[0]", "-auto-orient",
 		"-resize", geometry, "-strip", "-quality", "90",
 	)
 }
@@ -944,29 +971,7 @@ func inferencePreview(files []string, storageDir string, limit int) string {
 	return filepath.Join(storageDir, filepath.FromSlash(name))
 }
 
-// toolTries and toolPause let a tool that the kernel stopped for memory run
-// again once the people who needed the memory are done.
-const toolTries = 3
-
-var toolPause = time.Minute
-
 func runTool(ctx context.Context, options PipelineOptions, name string, arguments ...string) ([]byte, error) {
-	for try := 1; ; try++ {
-		output, err := tryTool(ctx, options, name, arguments...)
-		var exit *exec.ExitError
-		isStopped := errors.As(err, &exit) && exit.ExitCode() < 0
-		if !isStopped || try == toolTries {
-			return output, err
-		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(toolPause):
-		}
-	}
-}
-
-func tryTool(ctx context.Context, options PipelineOptions, name string, arguments ...string) ([]byte, error) {
 	if options.ToolTimeout <= 0 {
 		return options.Runner.Run(ctx, name, arguments...)
 	}

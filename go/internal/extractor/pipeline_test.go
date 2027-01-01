@@ -899,46 +899,82 @@ func TestAFileTheToolDiesAtLeavesTheOthers(t *testing.T) {
 	}
 }
 
-func TestAStoppedToolRunsAgain(t *testing.T) {
-	defer func(pause time.Duration) { toolPause = pause }(toolPause)
-	toolPause = 0
+// stoppingRunner stops the first renders of FFmpeg after they wrote half a
+// file, as the kernel does, and notes the memory limit of each.
+type stoppingRunner struct {
+	pipelineRunner
+	stops  int
+	limits []int64
+}
+
+func (runner *stoppingRunner) Run(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+	if name == "ffmpeg" {
+		runner.limits = append(runner.limits, debug.SetMemoryLimit(-1))
+		if len(runner.limits) <= runner.stops {
+			script := `printf half > "$0"; kill -KILL $$`
+			return (OSCommandRunner{}).Run(ctx, "sh", "-c", script, arguments[len(arguments)-1])
+		}
+	}
+	return runner.pipelineRunner.Run(ctx, name, arguments...)
+}
+
+func TestAStoppedConversionStartsAgain(t *testing.T) {
+	before := debug.SetMemoryLimit(-1)
+	defer debug.SetMemoryLimit(before)
+	defer func(pause time.Duration, limit int64) { extractPause, memoryLimit = pause, limit }(extractPause, memoryLimit)
+	extractPause, memoryLimit = 0, 400<<20
 	for name, test := range map[string]struct {
-		stops, tries int
-		script       string
-		works        bool
+		stops int
+		works bool
 	}{
-		"memory is back":    {2, 3, "echo done", true},
-		"never enough":      {9, 3, "echo done", false},
-		"a file it rejects": {0, 1, "exit 1", false},
+		"memory is back": {2, true},
+		"never enough":   {3, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			tries := 0
-			runner := runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
-				tries++
-				if tries <= test.stops {
-					return (OSCommandRunner{}).Run(ctx, "sh", "-c", "kill -KILL $$")
-				}
-				return (OSCommandRunner{}).Run(ctx, name, arguments...)
+			root := t.TempDir()
+			indexFile, item := createPipelineIndex(t, root, "one.jpg")
+			storageDir := filepath.Join(root, "storage")
+			runner := &stoppingRunner{stops: test.stops}
+			result, err := RunPipeline(t.Context(), PipelineOptions{
+				IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: runner,
 			})
-			_, err := runTool(t.Context(), PipelineOptions{Runner: runner}, "sh", "-c", test.script)
-			if (err == nil) != test.works || tries != test.tries {
-				t.Errorf("%d tries, err = %v, want %d tries", tries, err, test.tries)
+			if result.Processed != 1 || (err == nil) != test.works || err != nil && !errors.Is(err, ErrDamaged) {
+				t.Errorf("result = %+v, err = %v", result, err)
+			}
+			preview, readErr := os.ReadFile(storage.EntryFilename(storageDir, item.SHA1Sum, "image-preview-1920.jpg"))
+			if (readErr == nil) != test.works || string(preview) == "half" {
+				t.Errorf("preview = %q, err = %v", preview, readErr)
+			}
+			for _, limit := range runner.limits {
+				if limit != 200<<20 {
+					t.Errorf("the gallery kept %d bytes during a conversion", limit)
+				}
+			}
+			if limit := debug.SetMemoryLimit(-1); limit != 400<<20 {
+				t.Errorf("limit afterwards = %d", limit)
 			}
 		})
 	}
 }
 
-func TestToolsBorrowMemoryFromTheGallery(t *testing.T) {
-	before := debug.SetMemoryLimit(-1)
-	defer debug.SetMemoryLimit(before)
-	defer func(limit int64) { memoryLimit = limit }(memoryLimit)
-	memoryLimit = 400 << 20
-	returnMemory := lendMemory()
-	if limit := debug.SetMemoryLimit(-1); limit != 200<<20 {
-		t.Errorf("limit while a tool runs = %d", limit)
-	}
-	returnMemory()
-	if limit := debug.SetMemoryLimit(-1); limit != 400<<20 {
-		t.Errorf("limit afterwards = %d", limit)
+func TestASlowFileFailsAlone(t *testing.T) {
+	defer func(pause time.Duration) { extractPause = pause }(extractPause)
+	extractPause = 0
+	root := t.TempDir()
+	indexFile, _ := createPipelineIndex(t, root, "one.jpg")
+	tries := 0
+	runner := runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+		if name == "ffmpeg" {
+			tries++
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		return (&pipelineRunner{}).Run(ctx, name, arguments...)
+	})
+	_, err := RunPipeline(t.Context(), PipelineOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), Runner: runner, ToolTimeout: 10 * time.Millisecond,
+	})
+	if !errors.Is(err, ErrDamaged) || tries != extractTries {
+		t.Errorf("%d tries, err = %v, want the failure of this file alone", tries, err)
 	}
 }
