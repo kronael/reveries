@@ -14,6 +14,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -534,7 +536,7 @@ func TestVideoFFmpegArgumentsUseDefaultsAndRotatePortrait(t *testing.T) {
 		t.Fatal(err)
 	}
 	actual := videoFFmpegArguments(entry, PipelineOptions{})
-	want := []string{"-map_metadata", "-1", "-c:v", "libx264", "-c:a", "aac", "-r", "30", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "slow", "-tune", "film", "-profile:v", "baseline", "-level:v", "3.0", "-maxrate", "4000k", "-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k", "-f", "mp4"}
+	want := []string{"-map_metadata", "-1", "-c:v", "libx264", "-c:a", "aac", "-r", "30", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "slow", "-rc-lookahead", "10", "-threads", "2", "-tune", "film", "-profile:v", "baseline", "-level:v", "3.0", "-maxrate", "4000k", "-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k", "-f", "mp4"}
 	if strings.Join(actual, "|") != strings.Join(want, "|") {
 		t.Fatalf("args=%q\nwant=%q", actual, want)
 	}
@@ -876,5 +878,67 @@ func TestNoGeoNamesAreLoadedWhenThereIsNothingToName(t *testing.T) {
 	})
 	if err != nil || result.Processed != 0 || requests.Load() != 0 {
 		t.Fatalf("processed = %d, downloads = %d, err = %v", result.Processed, requests.Load(), err)
+	}
+}
+
+func TestAToolDiesBeforeTheGallery(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux stops a process for memory this way")
+	}
+	// The score is set right after the start, so the tool reads it a moment later.
+	output, err := (OSCommandRunner{}).Run(t.Context(), "sh", "-c", "sleep 0.2; cat /proc/self/oom_score_adj")
+	if err != nil || strings.TrimSpace(string(output)) != "1000" {
+		t.Errorf("score = %q, err = %v, want 1000", output, err)
+	}
+}
+
+func TestAFileTheToolDiesAtLeavesTheOthers(t *testing.T) {
+	_, err := (OSCommandRunner{}).Run(t.Context(), "sh", "-c", "kill -KILL $$")
+	if err == nil || !isDamaged(err) {
+		t.Errorf("err = %v, want the failure of this file alone", err)
+	}
+}
+
+func TestAStoppedToolRunsAgain(t *testing.T) {
+	defer func(pause time.Duration) { toolPause = pause }(toolPause)
+	toolPause = 0
+	for name, test := range map[string]struct {
+		stops, tries int
+		script       string
+		works        bool
+	}{
+		"memory is back":    {2, 3, "echo done", true},
+		"never enough":      {9, 3, "echo done", false},
+		"a file it rejects": {0, 1, "exit 1", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tries := 0
+			runner := runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+				tries++
+				if tries <= test.stops {
+					return (OSCommandRunner{}).Run(ctx, "sh", "-c", "kill -KILL $$")
+				}
+				return (OSCommandRunner{}).Run(ctx, name, arguments...)
+			})
+			_, err := runTool(t.Context(), PipelineOptions{Runner: runner}, "sh", "-c", test.script)
+			if (err == nil) != test.works || tries != test.tries {
+				t.Errorf("%d tries, err = %v, want %d tries", tries, err, test.tries)
+			}
+		})
+	}
+}
+
+func TestToolsBorrowMemoryFromTheGallery(t *testing.T) {
+	before := debug.SetMemoryLimit(-1)
+	defer debug.SetMemoryLimit(before)
+	defer func(limit int64) { memoryLimit = limit }(memoryLimit)
+	memoryLimit = 400 << 20
+	returnMemory := lendMemory()
+	if limit := debug.SetMemoryLimit(-1); limit != 200<<20 {
+		t.Errorf("limit while a tool runs = %d", limit)
+	}
+	returnMemory()
+	if limit := debug.SetMemoryLimit(-1); limit != 400<<20 {
+		t.Errorf("limit afterwards = %d", limit)
 	}
 }
