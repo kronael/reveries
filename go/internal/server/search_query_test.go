@@ -106,10 +106,10 @@ func TestSearchTransformsBareTextWithoutChangingDatabaseQueries(t *testing.T) {
 
 func TestSearchTransformsKeepBooleanStructure(t *testing.T) {
 	for text, want := range map[string]string{
-		"red boat tag:harbor": `and(tag = harbor, words : "red boat") orderBy(relevance) asc`,
-		"red or blue":         `or(words : "red", words : "blue") orderBy(relevance) asc`,
-		"not red":             `not(words : "red") orderBy(relevance) asc`,
-		"tag:beach":           `tag = beach orderBy(date) asc`,
+		"red boat tag:harbor": `and(tag = harbor, words : "red boat") orderBy(relevance) desc`,
+		"red or blue":         `or(words : "red", words : "blue") orderBy(relevance) desc`,
+		"not red":             `not(words : "red") orderBy(relevance) desc`,
+		"tag:beach":           `tag = beach orderBy(date) desc`,
 		"order by width asc":  `orderBy(width) asc`,
 	} {
 		node, err := query.Parse(text)

@@ -79,7 +79,7 @@ func sortRelevance(state *semanticState) func([]*query.Entry) ([]*query.Entry, e
 					return order
 				}
 			}
-			return strings.Compare(entryDate(left), entryDate(right))
+			return strings.Compare(entryDate(right), entryDate(left))
 		})
 		return entries, nil
 	}

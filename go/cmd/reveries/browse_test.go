@@ -96,7 +96,7 @@ func TestUsersRowsListUsersWithPicturesAndCounts(t *testing.T) {
 	}
 	page = get("/api/suggest.json?browse=users&section=alice", bobPass)
 	if page.Level != "groups" || page.Count != 2 || len(page.Groups) != 2 ||
-		page.Groups[0].Title != "Summer" || page.Groups[1].Title != "print these" {
+		page.Groups[0].Title != "print these" || page.Groups[1].Title != "Summer" {
 		t.Fatalf("alice's groups = %+v", page)
 	}
 	for _, group := range page.Groups {
@@ -249,7 +249,7 @@ func TestPeopleListsUnnamedGroupsWhoseQueryMatchesTheirCount(t *testing.T) {
 	var page browsePage
 	searchResponse(t, gallery, "/api/suggest.json?browse=people", &page)
 	if page.Count != 7 || len(page.Sections) != 2 ||
-		page.Sections[0].Key != "2024" || page.Sections[1].Key != "2025" {
+		page.Sections[0].Key != "2025" || page.Sections[1].Key != "2024" {
 		t.Fatalf("people sections = %+v", page)
 	}
 	searchResponse(t, gallery, "/api/suggest.json?browse=home", &page)
@@ -510,11 +510,11 @@ func TestBrowseSectionsKeepUndatedAndCrossYearMembership(t *testing.T) {
 	gallery := browseTestGallery(t)
 	var page browsePage
 	searchResponse(t, gallery, "/api/suggest.json?browse=albums", &page)
-	if len(page.Sections) != 3 || page.Sections[0].Key != "2024" || page.Sections[1].Key != "2025" ||
+	if len(page.Sections) != 3 || page.Sections[0].Key != "2025" || page.Sections[1].Key != "2024" ||
 		page.Sections[2].Key != "undated" || page.Count != 4 {
 		t.Fatalf("sections = %+v", page)
 	}
-	for offset, key := range []string{"2024", "2025", "undated"} {
+	for offset, key := range []string{"2025", "2024", "undated"} {
 		searchResponse(t, gallery,
 			"/api/suggest.json?browse=albums&limit=1&around="+key, &page)
 		if page.Offset != offset || page.Total != 3 || page.Count != 4 ||
@@ -644,7 +644,7 @@ func TestBrowsePreparedYearFactsMatchExecutorNumericDates(t *testing.T) {
 	gallery := stateTestGallery(t, entries)
 	var page browsePage
 	searchResponse(t, gallery, "/api/suggest.json?browse=albums", &page)
-	if len(page.Sections) != 5 || page.Sections[0].Key != "1000" || page.Sections[len(page.Sections)-1].Count != 4 {
+	if len(page.Sections) != 5 || page.Sections[0].Key != "9999" || page.Sections[len(page.Sections)-1].Count != 4 {
 		t.Fatalf("numeric date sections = %+v", page)
 	}
 	for _, section := range page.Sections {
@@ -790,7 +790,7 @@ func browseCoverGallery(t *testing.T, entries ...string) *Gallery {
 	return stateTestGallery(t, raws)
 }
 
-func TestBrowseGroupsSortOldestFirst(t *testing.T) {
+func TestBrowseGroupsSortNewestFirst(t *testing.T) {
 	gallery := browseCoverGallery(t,
 		`"date":"2024-02-01","files":[{"filename":"a/first.jpg"}]`,
 		`"date":"2024-01-02","files":[{"filename":"a/second.jpg"}]`,
@@ -803,7 +803,7 @@ func TestBrowseGroupsSortOldestFirst(t *testing.T) {
 	for _, group := range page.Groups {
 		keys = append(keys, group.Key)
 	}
-	want := []string{"all:2024", "folder:a", "tag:late"}
+	want := []string{"all:2024", "tag:late", "folder:a"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("groups = %v, want %v", keys, want)
 	}
@@ -907,7 +907,7 @@ func TestBrowseFolderStandsBeforeTheFoldersInsideIt(t *testing.T) {
 	for _, group := range page.Groups {
 		titles = append(titles, group.Title)
 	}
-	if want := []string{"Cars", "sun", "Trips", "Trips/lake", "Trips/lake/boat"}; !slices.Equal(titles, want) {
+	if want := []string{"Trips", "Trips/lake", "Trips/lake/boat", "Cars", "sun"}; !slices.Equal(titles, want) {
 		t.Fatalf("groups = %v, want %v", titles, want)
 	}
 }

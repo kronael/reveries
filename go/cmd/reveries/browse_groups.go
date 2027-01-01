@@ -298,7 +298,7 @@ func sortedBrowseGroups(groups map[string]*browseGroup) []browseGroup {
 			return -1
 		}
 		if left.newest != right.newest {
-			return strings.Compare(left.newest, right.newest)
+			return strings.Compare(right.newest, left.newest)
 		}
 		return strings.Compare(left.Key, right.Key)
 	})

@@ -187,10 +187,10 @@ curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
 
 ## Ordering
 
-The search and suggestion routes normally show the oldest photo first,
+The search and suggestion routes normally show the newest photo first,
 including for year, similar-image and face searches. With bare words or
-`semantic:` they use relevance. Text matches come first, oldest first.
-Pictures follow by best similarity, then oldest first. The database API
+`semantic:` they use relevance. Text matches come first, newest first.
+Pictures follow by best similarity, then newest first. The database API
 keeps catalogue order unless a query or plugin sets another order.
 
 Put one `order by` clause at the end of the query.

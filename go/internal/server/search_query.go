@@ -33,7 +33,7 @@ func (searchQuery) QueryTransformRules() []query.TransformRule {
 					Value: &query.Node{
 						Type: "orderKey", Value: key, HasValue: true,
 					},
-					Direction: "asc", HasDirection: true,
+					Direction: "desc", HasDirection: true,
 				}
 			}
 			return node

@@ -134,7 +134,7 @@ func TestSimilarLanesAndOnThisDayShowOnlyVisiblePhotos(t *testing.T) {
 		t.Fatalf("hidden seed = %d %s", hidden.Code, hidden.Body)
 	}
 	row := discoverPage(t, gallery, "/api/suggest.json?browse=years&section=day:2025-12-24", bobPass)
-	if got := discoverKeys(row); !slices.Equal(got, []string{"day:2021", "day:2022"}) || row.Count != 2 {
+	if got := discoverKeys(row); !slices.Equal(got, []string{"day:2022", "day:2021"}) || row.Count != 2 {
 		t.Fatalf("on this day = %v %d", got, row.Count)
 	}
 }
@@ -143,13 +143,13 @@ func TestOnThisDayIsARowAboveTheYears(t *testing.T) {
 	gallery := discoverGallery(t)
 	page := discoverPage(t, gallery, "/api/suggest.json?browse=years&day=2026-12-24", "")
 	if page.Sections[0].Key != "day:2026-12-24" || page.Sections[0].Title != "On this day" ||
-		page.Sections[0].Count != 3 || page.Sections[1].Key != "2020" ||
+		page.Sections[0].Count != 3 || page.Sections[1].Key != "2026" ||
 		page.Total != len(page.Sections) {
 		t.Fatalf("sections = %+v", page.Sections)
 	}
 	row := discoverPage(t, gallery, "/api/suggest.json?browse=years&section=day:2026-12-24", "")
-	if len(row.Groups) != 2 || row.Groups[0].Title != "2021" || row.Groups[1].Title != "2022" ||
-		row.Groups[0].Query != "(year:2021 month:12 day:24)" || row.Groups[1].Count != 2 {
+	if len(row.Groups) != 2 || row.Groups[0].Title != "2022" || row.Groups[1].Title != "2021" ||
+		row.Groups[1].Query != "(year:2021 month:12 day:24)" || row.Groups[0].Count != 2 {
 		t.Fatalf("cards = %+v", row.Groups)
 	}
 	for day, total := range map[string]int{"2026-02-28": 1, "2028-02-29": 1, "2026-07-01": 0} {

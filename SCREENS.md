@@ -12,7 +12,7 @@ you may see.
 
 Browse (`/browse/years`) shows the categories you can open. On this day comes first on Years when
 earlier years have photos from today's date, with one card per matching year.
-Years and their albums run oldest first, a folder before the folders inside it. Without dated photos, Browse opens the first available category or says No photos yet.
+Photos, years and their albums run newest first, a folder before the folders inside it. Without dated photos, Browse opens the first available category or says No photos yet.
 
 Photos, Browse, Search and Settings sit in that order in the top bar on desktop
 and at the bottom below 768 px. The viewer,
