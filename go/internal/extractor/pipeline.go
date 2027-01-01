@@ -7,12 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime/debug"
 	"slices"
 	"sort"
 	"strconv"
@@ -118,7 +116,17 @@ func isDamaged(err error) bool {
 		return false
 	}
 	var exit *exec.ExitError
-	return errors.Is(err, errUnusable) || errors.As(err, &exit)
+	return errors.Is(err, errUnusable) || errors.As(err, &exit) && exit.ExitCode() > 0
+}
+
+// unusableIfStopped has a file whose conversion the kernel stopped for memory
+// fail alone: the next import would stop at it again, and no photo would follow.
+func unusableIfStopped(err error) error {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() < 0 {
+		return fmt.Errorf("%w, too large to convert: %w", errUnusable, err)
+	}
+	return err
 }
 
 // PipelineResult summarizes a completed extraction attempt.
@@ -214,48 +222,6 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 		err = fmt.Errorf("%w: %w", ErrDamaged, err)
 	}
 	return result, err
-}
-
-// A tool that the kernel stopped for memory runs again once the people who
-// needed the memory are done.
-const extractTries = 3
-
-var (
-	extractPause = time.Minute
-	memoryLimit  = debug.SetMemoryLimit(-1) // GOMEMLIMIT
-	memoryLent   sync.Mutex
-)
-
-// extractInMemory runs extract, which may be repeated, until no tool in it was
-// stopped. The artifacts of an earlier try stay.
-func extractInMemory(ctx context.Context, extract func() error) error {
-	for try := 1; ; try++ {
-		err := lendMemory(extract)
-		var exit *exec.ExitError
-		isStopped := errors.As(err, &exit) && exit.ExitCode() < 0
-		if !isStopped || try == extractTries {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(extractPause):
-		}
-	}
-}
-
-// lendMemory halves the memory limit of the gallery while extract runs: its
-// tools run in the same container. Under a limit, one file is converted at a time.
-func lendMemory(extract func() error) error {
-	if memoryLimit == math.MaxInt64 {
-		return extract()
-	}
-	memoryLent.Lock()
-	defer memoryLent.Unlock()
-	debug.SetMemoryLimit(memoryLimit / 2)
-	defer debug.SetMemoryLimit(memoryLimit)
-	debug.FreeOSMemory()
-	return extract()
 }
 
 func setPipelineDefaults(options *PipelineOptions) {
@@ -413,14 +379,14 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 	if mediaType == "meta" {
 		return entry, nil
 	}
-	stage, extract := "image", func() error {
-		return extractImage(ctx, options, source, job.jpeg, mediaType, &entry)
-	}
 	if mediaType == "video" {
-		stage, extract = "video", func() error { return extractVideo(ctx, options, source, &entry) }
-	}
-	if err := extractInMemory(ctx, extract); err != nil {
-		return fail(stage, err)
+		if err := extractVideo(ctx, options, source, &entry); err != nil {
+			return fail("video", unusableIfStopped(err))
+		}
+	} else {
+		if err := extractImage(ctx, options, source, job.jpeg, mediaType, &entry); err != nil {
+			return fail("image", unusableIfStopped(err))
+		}
 	}
 	if err := extractVibrant(ctx, options, &entry); err != nil {
 		return fail("vibrant", err)

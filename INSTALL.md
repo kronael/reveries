@@ -2,7 +2,7 @@
 
 Use Docker Compose v2 to run the gallery and its [inference service](inference-api/README.md)
 on one machine. For a gallery without models, follow the single-container instructions below.
-Compose limits inference to 3 GiB of memory and the gallery to 512 MiB.
+Compose limits inference to 3 GiB of memory and the gallery to 768 MiB.
 
 ## Build the images
 
@@ -93,7 +93,7 @@ To run without models, set `extractor.apiServer.url` to `''`, omit `pluginManage
 and start just the gallery in place of Compose.
 
 ```sh
-docker run -d --name reveries --init --memory 512m --network host \
+docker run -d --name reveries --init --memory 768m --network host \
   --user "$(id -u):$(id -g)" \
   --volume "$REVERIES_DATA:/srv/data/reveries" \
   --env REVERIES_CONFIG=/srv/data/reveries/config/reveries.config.yml \

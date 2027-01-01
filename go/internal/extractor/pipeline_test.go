@@ -15,10 +15,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"runtime/debug"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -893,90 +891,23 @@ func TestAToolDiesBeforeTheGallery(t *testing.T) {
 	}
 }
 
-func TestAFileTheToolDiesAtLeavesTheOthers(t *testing.T) {
-	_, err := (OSCommandRunner{}).Run(t.Context(), "sh", "-c", "kill -KILL $$")
-	if err == nil || !isDamaged(err) {
-		t.Errorf("err = %v, want the failure of this file alone", err)
-	}
-}
-
-// stoppingRunner stops the first renders of FFmpeg after they wrote half a
-// file, as the kernel does, and notes the memory limit of each.
-type stoppingRunner struct {
-	pipelineRunner
-	stops  int
-	limits []int64
-}
-
-func (runner *stoppingRunner) Run(ctx context.Context, name string, arguments ...string) ([]byte, error) {
-	if name == "ffmpeg" {
-		runner.limits = append(runner.limits, debug.SetMemoryLimit(-1))
-		if len(runner.limits) <= runner.stops {
-			script := `printf half > "$0"; kill -KILL $$`
-			return (OSCommandRunner{}).Run(ctx, "sh", "-c", script, arguments[len(arguments)-1])
-		}
-	}
-	return runner.pipelineRunner.Run(ctx, name, arguments...)
-}
-
-func TestAStoppedConversionStartsAgain(t *testing.T) {
-	before := debug.SetMemoryLimit(-1)
-	defer debug.SetMemoryLimit(before)
-	defer func(pause time.Duration, limit int64) { extractPause, memoryLimit = pause, limit }(extractPause, memoryLimit)
-	extractPause, memoryLimit = 0, 400<<20
-	for name, test := range map[string]struct {
-		stops int
-		works bool
-	}{
-		"memory is back": {2, true},
-		"never enough":   {3, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			root := t.TempDir()
-			indexFile, item := createPipelineIndex(t, root, "one.jpg")
-			storageDir := filepath.Join(root, "storage")
-			runner := &stoppingRunner{stops: test.stops}
-			result, err := RunPipeline(t.Context(), PipelineOptions{
-				IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: runner,
-			})
-			if result.Processed != 1 || (err == nil) != test.works || err != nil && !errors.Is(err, ErrDamaged) {
-				t.Errorf("result = %+v, err = %v", result, err)
-			}
-			preview, readErr := os.ReadFile(storage.EntryFilename(storageDir, item.SHA1Sum, "image-preview-1920.jpg"))
-			if (readErr == nil) != test.works || string(preview) == "half" {
-				t.Errorf("preview = %q, err = %v", preview, readErr)
-			}
-			for _, limit := range runner.limits {
-				if limit != 200<<20 {
-					t.Errorf("the gallery kept %d bytes during a conversion", limit)
+func TestAFileTooLargeToConvertFailsAlone(t *testing.T) {
+	root := t.TempDir()
+	indexFile, _ := createPipelineIndex(t, root, "one.jpg")
+	for stopped, alone := range map[string]bool{"ffmpeg": true, "exiftool": false} {
+		t.Run(stopped, func(t *testing.T) {
+			runner := runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+				if name == stopped {
+					return (OSCommandRunner{}).Run(ctx, "sh", "-c", "kill -KILL $$")
 				}
-			}
-			if limit := debug.SetMemoryLimit(-1); limit != 400<<20 {
-				t.Errorf("limit afterwards = %d", limit)
-			}
-		})
-	}
-}
-
-func TestOneFileIsConvertedAtATimeUnderAMemoryLimit(t *testing.T) {
-	before := debug.SetMemoryLimit(-1)
-	defer debug.SetMemoryLimit(before)
-	defer func(limit int64) { memoryLimit = limit }(memoryLimit)
-	memoryLimit = 400 << 20
-	var running, most atomic.Int32
-	var group sync.WaitGroup
-	for range 3 {
-		group.Go(func() {
-			_ = lendMemory(func() error {
-				most.Store(max(most.Load(), running.Add(1)))
-				time.Sleep(5 * time.Millisecond)
-				running.Add(-1)
-				return nil
+				return (&pipelineRunner{}).Run(ctx, name, arguments...)
 			})
+			_, err := RunPipeline(t.Context(), PipelineOptions{
+				IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, stopped), Runner: runner,
+			})
+			if err == nil || errors.Is(err, ErrDamaged) != alone {
+				t.Errorf("err = %v, the file fails alone: want %v", err, alone)
+			}
 		})
-	}
-	group.Wait()
-	if most.Load() != 1 {
-		t.Errorf("%d files were converted at once", most.Load())
 	}
 }
