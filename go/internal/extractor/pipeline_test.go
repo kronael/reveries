@@ -18,6 +18,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -957,24 +958,25 @@ func TestAStoppedConversionStartsAgain(t *testing.T) {
 	}
 }
 
-func TestASlowFileFailsAlone(t *testing.T) {
-	defer func(pause time.Duration) { extractPause = pause }(extractPause)
-	extractPause = 0
-	root := t.TempDir()
-	indexFile, _ := createPipelineIndex(t, root, "one.jpg")
-	tries := 0
-	runner := runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
-		if name == "ffmpeg" {
-			tries++
-			<-ctx.Done()
-			return nil, ctx.Err()
-		}
-		return (&pipelineRunner{}).Run(ctx, name, arguments...)
-	})
-	_, err := RunPipeline(t.Context(), PipelineOptions{
-		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), Runner: runner, ToolTimeout: 10 * time.Millisecond,
-	})
-	if !errors.Is(err, ErrDamaged) || tries != extractTries {
-		t.Errorf("%d tries, err = %v, want the failure of this file alone", tries, err)
+func TestOneFileIsConvertedAtATimeUnderAMemoryLimit(t *testing.T) {
+	before := debug.SetMemoryLimit(-1)
+	defer debug.SetMemoryLimit(before)
+	defer func(limit int64) { memoryLimit = limit }(memoryLimit)
+	memoryLimit = 400 << 20
+	var running, most atomic.Int32
+	var group sync.WaitGroup
+	for range 3 {
+		group.Go(func() {
+			_ = lendMemory(func() error {
+				most.Store(max(most.Load(), running.Add(1)))
+				time.Sleep(5 * time.Millisecond)
+				running.Add(-1)
+				return nil
+			})
+		})
+	}
+	group.Wait()
+	if most.Load() != 1 {
+		t.Errorf("%d files were converted at once", most.Load())
 	}
 }

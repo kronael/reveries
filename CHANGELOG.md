@@ -176,9 +176,9 @@ The gallery reports the problem and stops for any of the following.
 
 ### Fixed
 
-- A new 4K video or 48-megapixel HEIC photo no longer stops the gallery. The
-  tools that convert them need about 300 MiB, not up to 620, and a file that is
-  still too big or too slow only stays without a preview.
+- A 4K video or a 48-megapixel HEIC photo is converted beside a running gallery
+  in 512 MiB. The tools need about 300 MiB, not up to 620, and the kernel stops
+  them before the gallery. A file that does not fit stays without a preview.
 - A library of 12,000 analysed photos starts within the 512 MiB of the gallery
   container, where the system killed it before. An import builds the database
   photo by photo, and a reload keeps the photos that did not change.

@@ -118,7 +118,7 @@ func isDamaged(err error) bool {
 		return false
 	}
 	var exit *exec.ExitError
-	return errors.Is(err, errUnusable) || errors.Is(err, context.DeadlineExceeded) || errors.As(err, &exit)
+	return errors.Is(err, errUnusable) || errors.As(err, &exit)
 }
 
 // PipelineResult summarizes a completed extraction attempt.
@@ -216,8 +216,8 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	return result, err
 }
 
-// A tool that was too slow or that the kernel stopped for memory runs again once
-// the people who needed the machine are done.
+// A tool that the kernel stopped for memory runs again once the people who
+// needed the memory are done.
 const extractTries = 3
 
 var (
@@ -233,8 +233,7 @@ func extractInMemory(ctx context.Context, extract func() error) error {
 		err := lendMemory(extract)
 		var exit *exec.ExitError
 		isStopped := errors.As(err, &exit) && exit.ExitCode() < 0
-		isSlow := errors.Is(err, context.DeadlineExceeded)
-		if !isStopped && !isSlow || try == extractTries {
+		if !isStopped || try == extractTries {
 			return err
 		}
 		select {
@@ -632,6 +631,8 @@ func renderJPEG(ctx context.Context, options PipelineOptions, source string, siz
 }
 
 func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
+	// 48 megapixels do not fit in the limit below, and the disk is slow.
+	options.ToolTimeout = max(options.ToolTimeout, 5*time.Minute)
 	geometry := fmt.Sprintf("%dx%d", size, size)
 	return renderFile(
 		ctx, options, ".jpg", "convert", "-limit", "memory", "192MiB", "-limit", "map", "0", source+"[0]", "-auto-orient",

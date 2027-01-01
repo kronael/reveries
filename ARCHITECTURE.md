@@ -91,10 +91,10 @@ can browse while it runs. The stages are internal to [`reveries run import`](go/
    and optional HTTP services. Only successful entries update the cache.
    The tools run in the gallery's container with few threads. With a
    `GOMEMLIMIT`, one file is converted at a time and the gallery halves that limit
-   meanwhile. When memory still runs out, the kernel stops the tool first. A
-   stopped or too slow conversion starts again after a minute, three times at
-   most. A file that still fails stays without a preview until it changes. The
-   log names it, and the import goes on.
+   meanwhile. When memory still runs out, the kernel prefers to stop the tool. The
+   conversion starts again after a minute, three times at most. A file that still
+   does not fit stays without a preview until it changes. The log names it, and
+   the import goes on.
 3. Group media with sidecars and write the catalogue. Each `files[]` item
    identifies a source file. Tags can group unrelated entries.
 4. Publish the catalogue before applying each source journal. The server
