@@ -101,8 +101,8 @@ To move an existing gallery to this version, follow the
   The viewer offers only Details there. Move omits Trash as a destination.
 - Settings shows Shortcuts for fine pointers. Phones have bottom tabs and
   sheets. The grid fills the width. Comments sit near the top of Details.
-- Sort by calls File status changed “Date added”. Lists default to oldest
-  first. Dates use English, such as `12 February 2024` and `March 2022`.
+- Sort by calls File status changed “Date added”. Lists, years and albums
+  default to newest first. Stories run oldest first. Dates use English, such as `12 February 2024` and `March 2022`.
   List titles include single dates (`11 February 2024`), months, years
   (`2024`) and ranges (`1 September 2024 to 6 September 2024`).
 - Tags hide `journey/trip/` and `person/` in labels. `@user/garden` reads

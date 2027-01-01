@@ -71,7 +71,7 @@ func TestSearchPagesUseDateOrderAndAlignedAround(t *testing.T) {
 		t.Fatalf("implicit order = %+v", page.OrderBy)
 	}
 	searchResponse(t, gallery, "/api/search.json?limit=2&around="+searchFirstID[:12], &page)
-	if page.Offset != 2 || len(page.Items) != 1 || page.Items[0].ID != searchFirstID {
+	if page.Offset != 0 || len(page.Items) != 2 || page.Items[0].ID != searchFirstID {
 		t.Fatalf("around page = %+v", page)
 	}
 	page = searchPage{}
@@ -107,7 +107,7 @@ func TestSearchItemsAreThinAndKeepVideoSeconds(t *testing.T) {
 		Items []map[string]any `json:"items"`
 	}
 	searchResponse(t, gallery, "/api/search.json", &body)
-	video := body.Items[2]
+	video := body.Items[0]
 	if video["seconds"] != float64(90) || video["color"] != "#222222" || video["lat"] != float64(40) || video["lng"] != float64(18) {
 		t.Fatalf("video = %#v", video)
 	}
@@ -473,13 +473,13 @@ func TestSearchItemsCarryPlayAcrossPageBoundaries(t *testing.T) {
 	searchResponse(t, gallery, "/api/search.json", &all)
 	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1", &second)
 	plays := []int{all.Items[0].Play, all.Items[1].Play, all.Items[2].Play}
-	if plays[0] != 4 || plays[1] != 4 || plays[2] != 1 {
+	if plays[0] != 4 || plays[1] != 1 || plays[2] != 4 {
 		t.Fatalf("plays = %v", plays)
 	}
-	if len(second.Items) != 1 || second.Items[0].ID != searchSecondID || second.Items[0].Play != 4 {
+	if len(second.Items) != 1 || second.Items[0].ID != searchSecondID || second.Items[0].Play != 1 {
 		t.Fatalf("second page = %+v", second)
 	}
-	if seconds := all.Items[2].Seconds; seconds == nil || *seconds != 90 {
+	if seconds := all.Items[0].Seconds; seconds == nil || *seconds != 90 {
 		t.Fatalf("video seconds = %v", seconds)
 	}
 	if all.Items[1].Seconds != nil {
@@ -593,8 +593,8 @@ func TestSearchMarksABurstOnlyInDateOrder(t *testing.T) {
 		photo(id("5"), "video", "2025-05-01T10:30:01Z", "[0,1]"),
 	})
 	for query, want := range map[string][]bool{
-		"":                      {false, true, false, false, false},
-		"order by date desc":    {false, false, false, false, true},
+		"":                      {false, false, false, false, true},
+		"order by date asc":     {false, true, false, false, false},
 		"order by filename asc": {false, false, false, false, false},
 	} {
 		var page searchPage
@@ -608,7 +608,7 @@ func TestSearchMarksABurstOnlyInDateOrder(t *testing.T) {
 		}
 	}
 	var second searchPage
-	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1", &second)
+	searchResponse(t, gallery, "/api/search.json?limit=1&offset=4", &second)
 	if len(second.Items) != 1 || !second.Items[0].Burst {
 		t.Errorf("a page that starts inside a burst loses it: %+v", second.Items)
 	}

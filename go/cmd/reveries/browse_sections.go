@@ -70,7 +70,13 @@ func (gallery *Gallery) browseSections(browse browseRequest, generation *gallery
 		})
 	}
 	slices.SortFunc(rows, func(left, right browseRow) int {
-		return strings.Compare(left.Key, right.Key)
+		if left.Key == "undated" {
+			return 1
+		}
+		if right.Key == "undated" {
+			return -1
+		}
+		return strings.Compare(right.Key, left.Key)
 	})
 	if onThisDay > 0 {
 		rows = slices.Insert(rows, 0, browseRow{

@@ -67,6 +67,17 @@ func TestSearchWordsFindNamesFoldersDatesAndPictures(t *testing.T) {
 	}
 }
 
+func TestSearchWordsListTheNewestMatchFirst(t *testing.T) {
+	ids, _ := searchIDs(t, "", "sea", []*query.Entry{
+		wordEntry(t, "old", "2023-07-01", "sea/one.jpg", "", ""),
+		wordEntry(t, "new", "2026-07-01", "sea/two.jpg", "", ""),
+		wordEntry(t, "middle", "2024-07-01", "sea/three.jpg", "", ""),
+	})
+	if want := []string{"new", "middle", "old"}; !slices.Equal(ids, want) {
+		t.Errorf("sea = %v, want %v", ids, want)
+	}
+}
+
 func TestSearchWordsStillAnswerWithoutTheInferenceService(t *testing.T) {
 	broken := newEmbeddingStub(t, map[string]stubAnswer{})
 	broken.Close()
