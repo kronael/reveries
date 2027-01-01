@@ -45,17 +45,22 @@ type OSCommandRunner struct{}
 func (OSCommandRunner) Run(ctx context.Context, name string, arguments ...string) ([]byte, error) {
 	command := exec.CommandContext(ctx, name, arguments...)
 	command.WaitDelay = time.Second
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	output, err := command.Output()
-	if err != nil {
+	var stdout, stderr bytes.Buffer
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Start(); err != nil {
+		return nil, fmt.Errorf("run %s: %w", name, err)
+	}
+	// Short of memory, the kernel stops the process with the highest score first.
+	// Another system than Linux has no such file.
+	_ = os.WriteFile(fmt.Sprintf("/proc/%d/oom_score_adj", command.Process.Pid), []byte("1000"), 0)
+	if err := command.Wait(); err != nil {
 		message := strings.TrimSpace(stderr.String())
 		if message != "" {
 			return nil, fmt.Errorf("run %s: %w: %s", name, err, message)
 		}
 		return nil, fmt.Errorf("run %s: %w", name, err)
 	}
-	return output, nil
+	return stdout.Bytes(), nil
 }
 
 const (
@@ -112,6 +117,19 @@ func isDamaged(err error) bool {
 	}
 	var exit *exec.ExitError
 	return errors.Is(err, errUnusable) || errors.As(err, &exit) && exit.ExitCode() > 0
+}
+
+// unusableIfKilled has a file whose conversion the kernel stopped for memory
+// fail alone: the next import would stop at it again, and no photo would follow.
+func unusableIfKilled(err error) error {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return err
+	}
+	if status, ok := exit.Sys().(syscall.WaitStatus); !ok || status.Signal() != syscall.SIGKILL {
+		return err
+	}
+	return fmt.Errorf("%w, too large to convert: %w", errUnusable, err)
 }
 
 // PipelineResult summarizes a completed extraction attempt.
@@ -465,7 +483,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 	}
 	previewSuffix := fmt.Sprintf("video-preview-%d.mp4", videoPreviewSize)
 	if !hasSuffix(entry.Files, entry.SHA1Sum, previewSuffix) {
-		arguments := append([]string{"-v", "error", "-y", "-i", source}, videoFFmpegArguments(entry, options)...)
+		arguments := append([]string{"-v", "error", "-y", "-filter_threads", "1", "-threads", "1", "-i", source}, videoFFmpegArguments(entry, options)...)
 		if err := renderTranscode(ctx, options, entry, previewSuffix, options.FFmpeg, arguments...); err != nil {
 			return err
 		}
@@ -510,7 +528,7 @@ func videoFFmpegArguments(entry *storage.Entry, options PipelineOptions) []strin
 		"-map_metadata", "-1",
 		"-c:v", "libx264", "-c:a", "aac",
 		"-r", "30", "-vf", "scale=" + scale + ",format=yuv420p",
-		"-preset", "slow", "-tune", "film", "-profile:v", "baseline",
+		"-preset", "slow", "-rc-lookahead", "10", "-threads", "2", "-tune", "film", "-profile:v", "baseline",
 		"-level:v", "3.0", "-maxrate", "4000k",
 		"-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k",
 		"-f", "mp4",
@@ -578,13 +596,15 @@ func videoDuration(entry *storage.Entry) float64 {
 func renderJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
 	quality := max(2, 31-previewQuality*29/100)
 	scale := fmt.Sprintf("scale='if(gte(iw,ih),min(%d,iw),-2)':'if(gte(iw,ih),-2,min(%d,ih))'", size, size)
-	return renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-i", source, "-vf", scale, "-frames:v", "1", "-q:v", strconv.Itoa(quality))
+	return renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-filter_threads", "1", "-threads", "1", "-i", source, "-vf", scale, "-frames:v", "1", "-q:v", strconv.Itoa(quality))
 }
 
 func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
+	// 48 megapixels do not fit in the limit below, and the disk is slow.
+	options.ToolTimeout = max(options.ToolTimeout, 5*time.Minute)
 	geometry := fmt.Sprintf("%dx%d", size, size)
 	return renderFile(
-		ctx, options, ".jpg", "convert", source+"[0]", "-auto-orient",
+		ctx, options, ".jpg", "convert", "-limit", "memory", "192MiB", "-limit", "map", "0", source+"[0]", "-auto-orient",
 		"-resize", geometry, "-strip", "-quality", "90",
 	)
 }
@@ -660,7 +680,7 @@ func renderOutputFile(
 	}
 	defer os.Remove(filename)
 	if _, err := runTool(ctx, options, command, arguments(filename)...); err != nil {
-		return nil, err
+		return nil, unusableIfKilled(err)
 	}
 	data, err := os.ReadFile(filename)
 	if err != nil {
@@ -950,7 +970,7 @@ func renderTranscode(ctx context.Context, options PipelineOptions, entry *storag
 		return err
 	}
 	if _, err := runTool(ctx, options, command, append(arguments, name)...); err != nil {
-		return err
+		return unusableIfKilled(err)
 	}
 	info, err := os.Stat(name)
 	if err != nil {
@@ -979,11 +999,10 @@ func StripVideoMetadata(ctx context.Context, filename string) error {
 	if err := temporary.Close(); err != nil {
 		return err
 	}
-	output, err := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-y", "-i", filename,
+	if _, err := (OSCommandRunner{}).Run(ctx, "ffmpeg", "-v", "error", "-y", "-i", filename,
 		"-map", "0:v", "-map", "0:a?", "-map_metadata", "-1", "-map_chapters", "-1", "-c", "copy", "-movflags", "+faststart",
-		"-f", strings.TrimPrefix(filepath.Ext(filename), "."), name).CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("strip %s: %w: %s", filepath.Base(filename), err, output)
+		"-f", strings.TrimPrefix(filepath.Ext(filename), "."), name); err != nil {
+		return fmt.Errorf("strip %s: %w", filepath.Base(filename), err)
 	}
 	return os.Rename(name, filename)
 }

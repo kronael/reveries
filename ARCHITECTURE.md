@@ -89,6 +89,11 @@ can browse while it runs. The stages are internal to [`reveries run import`](go/
 2. [Extract](go/internal/extractor/pipeline.go) previews and metadata under each
    file ID. Go uses ExifTool, FFmpeg, FFprobe, ImageMagick, native image operations
    and optional HTTP services. Only successful entries update the cache.
+   The tools run in the gallery's container, one file at a time by default and
+   with few threads. A 4K video or a 48-megapixel HEIC photo takes about 300 MiB
+   beside the gallery. A file whose conversion the kernel kills for memory lacks
+   the unfinished previews until it changes. The log names it, and the import goes
+   on.
 3. Group media with sidecars and write the catalogue. Each `files[]` item
    identifies a source file. Tags can group unrelated entries.
 4. Publish the catalogue before applying each source journal. The server

@@ -30,6 +30,6 @@ services:
     volumes:
       - "${REVERIES_DATA:-/srv/data/reveries}:/srv/data/reveries"
     user: "${REVERIES_UID:-1000}:${REVERIES_GID:-1000}"
-    mem_limit: 512m
-    memswap_limit: 512m
+    mem_limit: 768m
+    memswap_limit: 768m
     restart: unless-stopped

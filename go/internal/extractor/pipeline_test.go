@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -534,7 +535,7 @@ func TestVideoFFmpegArgumentsUseDefaultsAndRotatePortrait(t *testing.T) {
 		t.Fatal(err)
 	}
 	actual := videoFFmpegArguments(entry, PipelineOptions{})
-	want := []string{"-map_metadata", "-1", "-c:v", "libx264", "-c:a", "aac", "-r", "30", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "slow", "-tune", "film", "-profile:v", "baseline", "-level:v", "3.0", "-maxrate", "4000k", "-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k", "-f", "mp4"}
+	want := []string{"-map_metadata", "-1", "-c:v", "libx264", "-c:a", "aac", "-r", "30", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "slow", "-rc-lookahead", "10", "-threads", "2", "-tune", "film", "-profile:v", "baseline", "-level:v", "3.0", "-maxrate", "4000k", "-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k", "-f", "mp4"}
 	if strings.Join(actual, "|") != strings.Join(want, "|") {
 		t.Fatalf("args=%q\nwant=%q", actual, want)
 	}
@@ -876,5 +877,49 @@ func TestNoGeoNamesAreLoadedWhenThereIsNothingToName(t *testing.T) {
 	})
 	if err != nil || result.Processed != 0 || requests.Load() != 0 {
 		t.Fatalf("processed = %d, downloads = %d, err = %v", result.Processed, requests.Load(), err)
+	}
+}
+
+func TestAToolDiesBeforeTheGallery(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux stops a process for memory this way")
+	}
+	// The score is set right after the start, so the tool reads it a moment later.
+	output, err := (OSCommandRunner{}).Run(t.Context(), "sh", "-c", "sleep 0.2; cat /proc/self/oom_score_adj")
+	if err != nil || strings.TrimSpace(string(output)) != "1000" {
+		t.Errorf("score = %q, err = %v, want 1000", output, err)
+	}
+}
+
+func TestAFileTooLargeToConvertFailsAlone(t *testing.T) {
+	for name, test := range map[string]struct {
+		file, tool, signal string
+		alone              bool
+	}{
+		"a photo":                    {"one.jpg", "ffmpeg", "KILL", true},
+		"a video":                    {"one.mp4", "ffmpeg", "KILL", true},
+		"a conversion interrupted":   {"one.jpg", "ffmpeg", "INT", false},
+		"the metadata of a photo":    {"one.jpg", "exiftool", "KILL", false},
+		"the description of a video": {"one.mp4", "ffprobe", "KILL", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			indexFile, _ := createPipelineIndex(t, root, test.file)
+			runner := runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+				if name == test.tool {
+					return (OSCommandRunner{}).Run(ctx, "sh", "-c", "kill -"+test.signal+" $$")
+				}
+				if name == "ffprobe" {
+					return []byte(`{"streams":[{"codec_type":"video","width":640,"height":480,"duration":"1"}]}`), nil
+				}
+				return (&pipelineRunner{}).Run(ctx, name, arguments...)
+			})
+			_, err := RunPipeline(t.Context(), PipelineOptions{
+				IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), Runner: runner,
+			})
+			if err == nil || errors.Is(err, ErrDamaged) != test.alone {
+				t.Errorf("err = %v, the file fails alone: want %v", err, test.alone)
+			}
+		})
 	}
 }
