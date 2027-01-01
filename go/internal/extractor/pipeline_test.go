@@ -892,21 +892,33 @@ func TestAToolDiesBeforeTheGallery(t *testing.T) {
 }
 
 func TestAFileTooLargeToConvertFailsAlone(t *testing.T) {
-	root := t.TempDir()
-	indexFile, _ := createPipelineIndex(t, root, "one.jpg")
-	for stopped, alone := range map[string]bool{"ffmpeg": true, "exiftool": false} {
-		t.Run(stopped, func(t *testing.T) {
+	for name, test := range map[string]struct {
+		file, tool, signal string
+		alone              bool
+	}{
+		"a photo":                    {"one.jpg", "ffmpeg", "KILL", true},
+		"a video":                    {"one.mp4", "ffmpeg", "KILL", true},
+		"a conversion interrupted":   {"one.jpg", "ffmpeg", "INT", false},
+		"the metadata of a photo":    {"one.jpg", "exiftool", "KILL", false},
+		"the description of a video": {"one.mp4", "ffprobe", "KILL", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			indexFile, _ := createPipelineIndex(t, root, test.file)
 			runner := runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
-				if name == stopped {
-					return (OSCommandRunner{}).Run(ctx, "sh", "-c", "kill -KILL $$")
+				if name == test.tool {
+					return (OSCommandRunner{}).Run(ctx, "sh", "-c", "kill -"+test.signal+" $$")
+				}
+				if name == "ffprobe" {
+					return []byte(`{"streams":[{"codec_type":"video","width":640,"height":480,"duration":"1"}]}`), nil
 				}
 				return (&pipelineRunner{}).Run(ctx, name, arguments...)
 			})
 			_, err := RunPipeline(t.Context(), PipelineOptions{
-				IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, stopped), Runner: runner,
+				IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), Runner: runner,
 			})
-			if err == nil || errors.Is(err, ErrDamaged) != alone {
-				t.Errorf("err = %v, the file fails alone: want %v", err, alone)
+			if err == nil || errors.Is(err, ErrDamaged) != test.alone {
+				t.Errorf("err = %v, the file fails alone: want %v", err, test.alone)
 			}
 		})
 	}

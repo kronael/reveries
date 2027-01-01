@@ -119,14 +119,17 @@ func isDamaged(err error) bool {
 	return errors.Is(err, errUnusable) || errors.As(err, &exit) && exit.ExitCode() > 0
 }
 
-// unusableIfStopped has a file whose conversion the kernel stopped for memory
+// unusableIfKilled has a file whose conversion the kernel stopped for memory
 // fail alone: the next import would stop at it again, and no photo would follow.
-func unusableIfStopped(err error) error {
+func unusableIfKilled(err error) error {
 	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() < 0 {
-		return fmt.Errorf("%w, too large to convert: %w", errUnusable, err)
+	if !errors.As(err, &exit) {
+		return err
 	}
-	return err
+	if status, ok := exit.Sys().(syscall.WaitStatus); !ok || status.Signal() != syscall.SIGKILL {
+		return err
+	}
+	return fmt.Errorf("%w, too large to convert: %w", errUnusable, err)
 }
 
 // PipelineResult summarizes a completed extraction attempt.
@@ -381,11 +384,11 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 	}
 	if mediaType == "video" {
 		if err := extractVideo(ctx, options, source, &entry); err != nil {
-			return fail("video", unusableIfStopped(err))
+			return fail("video", err)
 		}
 	} else {
 		if err := extractImage(ctx, options, source, job.jpeg, mediaType, &entry); err != nil {
-			return fail("image", unusableIfStopped(err))
+			return fail("image", err)
 		}
 	}
 	if err := extractVibrant(ctx, options, &entry); err != nil {
@@ -677,7 +680,7 @@ func renderOutputFile(
 	}
 	defer os.Remove(filename)
 	if _, err := runTool(ctx, options, command, arguments(filename)...); err != nil {
-		return nil, err
+		return nil, unusableIfKilled(err)
 	}
 	data, err := os.ReadFile(filename)
 	if err != nil {
@@ -967,7 +970,7 @@ func renderTranscode(ctx context.Context, options PipelineOptions, entry *storag
 		return err
 	}
 	if _, err := runTool(ctx, options, command, append(arguments, name)...); err != nil {
-		return err
+		return unusableIfKilled(err)
 	}
 	info, err := os.Stat(name)
 	if err != nil {
